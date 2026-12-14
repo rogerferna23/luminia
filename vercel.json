@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/:ruta*", "destination": "https://delegasales-production.up.railway.app/api/:ruta*" }
+  ]
+}
