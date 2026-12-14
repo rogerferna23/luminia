@@ -184,6 +184,8 @@ function Web({ info, empresaId, token }) {
 
   return (
     <div className="lu">
+      <Fondo energia={fase === 'leyendo'} />
+      <Riel ir={ir} />
       <nav className="lu-nav" aria-label="Principal">
         <div className="lu-wrap">
           <a className="lu-logo" href="#" onClick={(x) => { x.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
@@ -201,7 +203,6 @@ function Web({ info, empresaId, token }) {
       </nav>
 
       <header className="lu-hero">
-        <Campo />
         <div className="lu-wrap lu-hero__in">
           <div className="lu-hero__txt">
             <span className="lu-kicker"><i />Revisión gratis · en un minuto</span>
@@ -227,7 +228,8 @@ function Web({ info, empresaId, token }) {
           <div className="lu-wrap">
             <div className="lu-head">
               <div>
-                <h2>Revisa tu factura</h2>
+                <span className="lu-sec">01 · Revisión</span>
+<h2>Revisa tu factura</h2>
                 <p className="lu-lead">Comparamos tu factura con las tarifas que tenemos, con el mismo consumo y el mismo periodo.</p>
               </div>
               <ol className="lu-pasos" aria-label="Pasos">
@@ -242,7 +244,7 @@ function Web({ info, empresaId, token }) {
 
             {modo === 'factura' ? (
               <div className="lu-calc">
-                <div className="lu-card">
+                <div className="lu-card lu-card--glow">
                   {!manual ? (
                     <>
                       <div className={`lu-drop${encima ? ' on' : ''}`} tabIndex={0} role="button" aria-label="Subir factura en foto o PDF"
@@ -370,7 +372,8 @@ function Web({ info, empresaId, token }) {
 
         <section className="lu-band lu-band--alt" id="lu-como">
           <div className="lu-wrap">
-            <h2>Cómo funciona</h2>
+            <span className="lu-sec">02 · Proceso</span>
+<h2>Cómo funciona</h2>
             <ol className="lu-como">
               <li><span>01</span><b>Subes tu factura</b><p>Una foto o el PDF. La IA saca potencia, consumo e importe, y puedes corregirlos.</p></li>
               <li><span>02</span><b>Ves tu estimación</b><p>Lo que pagas ahora y lo que pagarías con cada tarifa, en el mismo periodo y con impuestos.</p></li>
@@ -383,7 +386,8 @@ function Web({ info, empresaId, token }) {
           <div className="lu-wrap">
             <div className="lu-head">
               <div>
-                <h2>Tarifas disponibles</h2>
+                <span className="lu-sec">03 · Ofertas</span>
+<h2>Tarifas disponibles</h2>
                 <p className="lu-lead">Precios tal cual y lo que costarían al mes en un {pf.t.toLowerCase()}.</p>
               </div>
             </div>
@@ -440,7 +444,8 @@ function Web({ info, empresaId, token }) {
 
         <section className="lu-band lu-band--alt" id="lu-tramites">
           <div className="lu-wrap">
-            <h2>Otros trámites</h2>
+            <span className="lu-sec">04 · Trámites</span>
+<h2>Otros trámites</h2>
             <p className="lu-lead">Te ayudamos también con esto. Cuéntanos qué necesitas.</p>
             <div className="lu-tram">
               {TRAMITES.map(([ico, t, s, fn]) => <button key={t} onClick={fn}><span><Ico n={ico} s={22} /></span><b>{t}</b><small>{s}</small></button>)}
@@ -451,7 +456,8 @@ function Web({ info, empresaId, token }) {
         <section className="lu-band" id="lu-ayuda">
           <div className="lu-wrap lu-ayuda">
             <div>
-              <h2>¿Prefieres que te ayudemos?</h2>
+              <span className="lu-sec">05 · Ayuda</span>
+<h2>¿Prefieres que te ayudemos?</h2>
               <p className="lu-lead">Déjanos tu teléfono y te llamamos o te escribimos a la hora que elijas. Solo te contactamos porque tú nos lo pides.</p>
               {waUrl && <a className="lu-btn lu-btn--line" href={waUrl} target="_blank" rel="noreferrer noopener" style={{ marginTop: 18 }}><Ico n="chat" s={18} /> Escribir por WhatsApp</a>}
             </div>
@@ -479,7 +485,8 @@ function Web({ info, empresaId, token }) {
 
         <section className="lu-band lu-band--alt" id="lu-preguntas">
           <div className="lu-wrap lu-faqwrap">
-            <h2>Preguntas frecuentes</h2>
+            <span className="lu-sec">06 · Dudas</span>
+<h2>Preguntas frecuentes</h2>
             <div className="lu-faq">
               {FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
               <details id="lu-privacidad"><summary>Cómo tratamos tus datos</summary>
@@ -629,93 +636,187 @@ function Robot({ activo }) {
   )
 }
 
-/* Campo eléctrico de la portada (WebGL2): líneas de campo entre dos cargas, una fija detrás del robot
-   y otra que sigue al cursor; por ellas corren impulsos. Solo en la portada, se para fuera de la vista
-   o con la pestaña oculta y queda quieto si el sistema pide menos movimiento. Sin WebGL2, degradado. */
+/* Fondo de toda la página (WebGL2, fijo detrás del contenido):
+   - aurora de plasma: ruido con deformación de dominio cuyas crestas son venas de energía;
+   - líneas de corriente que cruzan la pantalla con paquetes de luz viajando por ellas;
+   - rejilla de puntos que se enciende alrededor del cursor;
+   - onda de choque en cada clic y más energía mientras la IA lee una factura.
+   El campo se desplaza con el scroll (paralaje), así cada sección tiene su propio trozo de cielo.
+   Se pinta a resolución reducida, se para con la pestaña oculta y queda quieto con «reducir movimiento». */
 const VERT = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`
 const FRAG = `#version 300 es
 precision highp float;
-uniform vec2 r; uniform float t; uniform vec2 m; uniform vec2 c; uniform float n;
+uniform vec2 r; uniform float t; uniform vec2 m; uniform float s; uniform float e; uniform float u; uniform vec3 k;
 out vec4 o;
+float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
+float fbm(vec2 p){ float a = 0.5, v = 0.0; mat2 R = mat2(0.8, 0.6, -0.6, 0.8);
+  for (int i = 0; i < 4; i++) { v += a * vn(p); p = R * p * 2.03 + 11.7; a *= 0.5; } return v; }
 void main(){
-  vec2 p = gl_FragCoord.xy / r.y;
+  vec2 uv = gl_FragCoord.xy / r;
   float ar = r.x / r.y;
-  vec2 q = p + 0.03 * vec2(sin(p.y * 4.0 + t * 0.35), cos(p.x * 3.5 - t * 0.3));
-  vec2 d1 = q - c, d2 = q - m;
-  float r1 = length(d1), r2 = length(d2);
-  float psi = (atan(d1.y, d1.x) - atan(d2.y, d2.x)) * n / 6.2831853;
-  float f = fract(psi);
-  // Grosor de línea con la derivada exacta del ángulo (fwidth falla donde atan da el salto de 2π).
-  vec2 g = (vec2(-d1.y, d1.x) / max(r1 * r1, 1e-4) - vec2(-d2.y, d2.x) / max(r2 * r2, 1e-4)) * n / 6.2831853;
-  float w = length(g) / r.y;
-  float line = 1.0 - smoothstep(0.0, 1.3 * w, min(f, 1.0 - f));
-  line *= smoothstep(0.012, 0.09, r1) * smoothstep(0.012, 0.07, r2);
-  float id = floor(mod(psi, n));
-  float phi = log(max(r2, 0.001) / max(r1, 0.001));
-  float pulse = pow(fract(phi * 0.55 - t * 0.32 + fract(id * 0.618)), 14.0);
-  float lado = mix(0.28, 1.0, smoothstep(0.05 * ar, 0.7 * ar, p.x));
-  vec3 col = mix(vec3(0.035, 0.063, 0.14), vec3(0.067, 0.114, 0.224), p.y);
-  col += vec3(0.21, 0.42, 1.0) * exp(-r1 * 4.5) * 0.55;
-  col += vec3(0.4, 0.62, 1.0) * exp(-r2 * 14.0) * 0.35;
-  col += vec3(0.21, 0.42, 1.0) * line * 0.28 * lado;
-  col += vec3(0.62, 0.84, 1.0) * line * pulse * 1.25 * lado;
-  float v = smoothstep(1.25, 0.25, length((gl_FragCoord.xy / r - 0.5) * vec2(1.0, 1.2)));
-  o = vec4(col * mix(0.72, 1.0, v), 1.0);
+  vec2 p = vec2(uv.x * ar, uv.y);
+  vec2 w = p + vec2(0.0, -s * 0.45);
+  float tt = t * (1.0 + e * 1.6);
+
+  vec3 azul = vec3(0.21, 0.42, 1.0), cian = vec3(0.24, 0.80, 1.0), viol = vec3(0.50, 0.36, 1.0);
+  vec3 col = mix(vec3(0.012, 0.024, 0.062), vec3(0.030, 0.050, 0.125), uv.y);
+
+  // Aurora de plasma
+  vec2 q = vec2(fbm(w * 1.25 + vec2(0.0, tt * 0.045)), fbm(w * 1.25 + vec2(5.2, -tt * 0.05)));
+  float f = fbm(w * 1.05 + 2.4 * q + vec2(tt * 0.035, 0.0));
+  float vena = pow(1.0 - abs(2.0 * f - 1.0), 7.0);
+  float nube = smoothstep(0.35, 0.95, f);
+  vec3 tinte = mix(azul, cian, smoothstep(0.35, 0.75, q.x));
+  tinte = mix(tinte, viol, smoothstep(0.5, 0.85, q.y) * 0.7);
+  // Más energía en los laterales, donde no hay contenido, y algo menos detrás del texto.
+  float lado = smoothstep(0.18, 0.5, abs(uv.x - 0.5));
+  float brillo = mix(0.75, 1.7, lado);
+  col += tinte * (vena * (0.55 + e * 0.35) + nube * 0.22) * brillo;
+  // Isolíneas del campo que fluyen, como un mapa de energía
+  float x = f * 9.0 - tt * 0.12;
+  float d0 = min(fract(x), 1.0 - fract(x));
+  float iso = 1.0 - smoothstep(0.0, 1.3 * fwidth(x), d0);
+  col += mix(azul, cian, vena) * iso * (0.05 + vena * 0.35) * brillo;
+
+  // Luz del cursor
+  float dm = length(p - m);
+  col += cian * exp(-dm * 3.2) * 0.10 + azul * exp(-dm * 9.0) * 0.12;
+
+  // Líneas de corriente con paquetes de luz
+  float px = 1.0 / r.y;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    float yy = w.y * 0.75 + fi * 0.333;
+    float celda = floor(yy);
+    float ly = fract(yy) - 0.5;
+    float off = 0.13 * sin(w.x * (1.3 + fi * 0.4) + tt * (0.35 + fi * 0.1) + celda * 2.7 + fi * 2.1)
+              + 0.06 * (vn(vec2(w.x * 2.6 + tt * 0.5, celda * 3.1 + fi * 7.0)) - 0.5);
+    float d = abs(ly - off) / 0.75;
+    float nucleo = smoothstep(2.2 * px, 0.0, d);
+    float halo = px * 2.5 / (d + px * 3.0);
+    float pul = pow(fract(w.x * 0.32 - tt * (0.10 + fi * 0.035) + fi * 0.31 + celda * 0.17), 16.0);
+    float cerca = 1.0 + 2.5 * exp(-dm * 5.0);
+    vec3 c = mix(azul, cian, fract(celda * 0.37 + fi * 0.5));
+    col += c * (nucleo * 0.30 + halo * 0.12) * cerca * mix(0.8, 1.4, lado);
+    col += mix(c, vec3(0.85, 0.95, 1.0), 0.5) * (nucleo * 1.4 + halo * 0.7) * pul * (1.0 + e);
+  }
+
+  // Rejilla de puntos que se enciende cerca del cursor y sobre las venas
+  vec2 cp = gl_FragCoord.xy / u + vec2(0.0, s * r.y / u * 0.25);
+  float dd = length(fract(cp / 30.0) - 0.5) * 30.0;
+  float punto = smoothstep(1.6, 0.5, dd);
+  col += vec3(0.55, 0.70, 1.0) * punto * (0.035 + 0.6 * exp(-dm * 4.5) + vena * 0.35);
+
+  // Onda de choque del clic
+  float edad = t - k.z;
+  if (edad > 0.0 && edad < 2.0) {
+    float dc = length(p - k.xy) - edad * 0.75;
+    col += cian * exp(-dc * dc * 900.0) * exp(-edad * 2.2) * 0.9;
+  }
+
+  float vig = smoothstep(1.35, 0.3, length((uv - 0.5) * vec2(1.0, 1.15)));
+  col *= mix(0.6, 1.0, vig);
+  col = col / (1.0 + col * 0.35);
+  col += (h21(gl_FragCoord.xy + fract(t)) - 0.5) * 0.012;
+  o = vec4(col, 1.0);
 }`
 
-function Campo() {
+/* Para que el fondo se acelere mientras la IA lee la factura. */
+const pulsoFondo = { v: 0 }
+
+function Fondo({ energia }) {
   const ref = useRef(null)
   const [sinGL, setSinGL] = useState(false)
+  useEffect(() => { pulsoFondo.v = energia ? 1 : 0 }, [energia])
   useEffect(() => {
     const cv = ref.current
     const gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power' })
     if (!gl) { setSinGL(true); return }
-    const sh = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null }
+    const sh = (tipo, src) => { const x = gl.createShader(tipo); gl.shaderSource(x, src); gl.compileShader(x); return gl.getShaderParameter(x, gl.COMPILE_STATUS) ? x : null }
     const vs = sh(gl.VERTEX_SHADER, VERT), fs = sh(gl.FRAGMENT_SHADER, FRAG)
-    const pr = gl.createProgram()
     if (!vs || !fs) { setSinGL(true); return }
+    const pr = gl.createProgram()
     gl.attachShader(pr, vs); gl.attachShader(pr, fs); gl.linkProgram(pr)
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { setSinGL(true); return }
     gl.useProgram(pr)
-    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
     const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
-    const U = Object.fromEntries(['r', 't', 'm', 'c', 'n'].map((k) => [k, gl.getUniformLocation(pr, k)]))
+    const U = Object.fromEntries(['r', 't', 'm', 's', 'e', 'u', 'k'].map((n) => [n, gl.getUniformLocation(pr, n)]))
     const quieto = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    const dpr = Math.min(1.25, window.devicePixelRatio || 1)
-    let w = 1, h = 1, raf = 0, visible = true, raton = null
-    const mouse = { x: 0, y: 0 }
+    let escala = 1, w = 1, h = 1, raf = 0, raton = null, ener = 0, t0 = performance.now()
+    const ratonS = { x: 0, y: 0 }, clic = [0, 0, -10]
     const medir = () => {
-      const b = cv.getBoundingClientRect(); w = Math.max(1, b.width); h = Math.max(1, b.height)
-      cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); gl.viewport(0, 0, cv.width, cv.height)
+      w = window.innerWidth; h = window.innerHeight
+      // Como mucho ~1 millón de píxeles: el fondo es suave y así va fluido en portátiles y móviles.
+      escala = Math.min(window.devicePixelRatio || 1, 1, Math.sqrt(1_000_000 / (w * h)))
+      cv.width = Math.round(w * escala); cv.height = Math.round(h * escala)
+      gl.viewport(0, 0, cv.width, cv.height)
     }
-    const nucleo = () => { const ar = w / h; return ar < 0.9 ? [ar * 0.72, 0.2] : [ar * 0.73, 0.56] }
+    const aUv = (x, y) => [x / h, (h - y) / h]
     const pintar = (ms) => {
-      const t = ms / 1000, ar = w / h, [cx, cy] = nucleo()
-      const meta = raton || [ar * 0.16 + Math.sin(t * 0.21) * 0.08 * ar, 0.2 + Math.cos(t * 0.17) * 0.1]
-      mouse.x += (meta[0] - mouse.x) * 0.05; mouse.y += (meta[1] - mouse.y) * 0.05
-      gl.uniform2f(U.r, cv.width, cv.height); gl.uniform1f(U.t, t); gl.uniform2f(U.m, mouse.x, mouse.y); gl.uniform2f(U.c, cx, cy); gl.uniform1f(U.n, w < 700 ? 16 : 22)
+      const t = (ms - t0) / 1000
+      const meta = raton || [w / h * (0.5 + 0.32 * Math.sin(t * 0.13)), 0.55 + 0.25 * Math.cos(t * 0.11)]
+      ratonS.x += (meta[0] - ratonS.x) * 0.06; ratonS.y += (meta[1] - ratonS.y) * 0.06
+      ener += (pulsoFondo.v - ener) * 0.04
+      gl.uniform2f(U.r, cv.width, cv.height); gl.uniform1f(U.t, t); gl.uniform2f(U.m, ratonS.x, ratonS.y)
+      gl.uniform1f(U.s, window.scrollY / h); gl.uniform1f(U.e, ener); gl.uniform1f(U.u, escala); gl.uniform3f(U.k, clic[0], clic[1], clic[2])
       gl.drawArrays(gl.TRIANGLES, 0, 3)
     }
     const bucle = (ms) => { pintar(ms); raf = requestAnimationFrame(bucle) }
-    const arrancar = () => { cancelAnimationFrame(raf); if (quieto) { pintar(9000); return } if (visible && !document.hidden) raf = requestAnimationFrame(bucle) }
-    const mover = (ev) => { const b = cv.getBoundingClientRect(); raton = [(ev.clientX - b.left) / b.height, (b.bottom - ev.clientY) / b.height] }
+    const arrancar = () => { cancelAnimationFrame(raf); if (quieto) { pintar(t0 + 12000); return } if (!document.hidden) raf = requestAnimationFrame(bucle) }
+    const mover = (ev) => { if (ev.pointerType === 'mouse') raton = aUv(ev.clientX, ev.clientY) }
     const salir = () => { raton = null }
-    medir(); const [cx0] = nucleo(); mouse.x = cx0 * 0.2; mouse.y = 0.2
-    const io = new IntersectionObserver(([en]) => { visible = en.isIntersecting; arrancar() })
-    io.observe(cv)
-    const hero = cv.parentElement
-    hero.addEventListener('pointermove', mover); hero.addEventListener('pointerleave', salir)
+    const pulsar = (ev) => { const [x, y] = aUv(ev.clientX, ev.clientY); clic[0] = x; clic[1] = y; clic[2] = (performance.now() - t0) / 1000 }
+    const alScroll = () => { if (quieto) pintar(t0 + 12000) }
+    medir(); ratonS.x = w / h * 0.5; ratonS.y = 0.6
     const alCambiar = () => { medir(); arrancar() }
+    window.addEventListener('pointermove', mover, { passive: true }); document.addEventListener('pointerleave', salir)
+    window.addEventListener('pointerdown', pulsar, { passive: true }); window.addEventListener('scroll', alScroll, { passive: true })
     window.addEventListener('resize', alCambiar); document.addEventListener('visibilitychange', arrancar)
     arrancar()
     return () => {
-      cancelAnimationFrame(raf); io.disconnect()
-      hero.removeEventListener('pointermove', mover); hero.removeEventListener('pointerleave', salir)
+      cancelAnimationFrame(raf)
+      window.removeEventListener('pointermove', mover); document.removeEventListener('pointerleave', salir)
+      window.removeEventListener('pointerdown', pulsar); window.removeEventListener('scroll', alScroll)
       window.removeEventListener('resize', alCambiar); document.removeEventListener('visibilitychange', arrancar)
       gl.getExtension('WEBGL_lose_context')?.loseContext()
     }
   }, [])
-  return <canvas ref={ref} className={`lu-campo${sinGL ? ' sin' : ''}`} aria-hidden="true" />
+  return <canvas ref={ref} className={`lu-fondo${sinGL ? ' sin' : ''}`} aria-hidden="true" />
+}
+
+/* Riel lateral (pantallas anchas): índice de secciones con una corriente que se llena al bajar. */
+const SECCIONES = [['lu-revisar', 'Revisar'], ['lu-como', 'Cómo funciona'], ['lu-tarifas', 'Tarifas'], ['lu-tramites', 'Trámites'], ['lu-ayuda', 'Ayuda'], ['lu-preguntas', 'Preguntas']]
+function Riel({ ir }) {
+  const [prog, setProg] = useState(0)
+  const [act, setAct] = useState('')
+  useEffect(() => {
+    let raf = 0
+    const ver = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const max = document.documentElement.scrollHeight - window.innerHeight
+        setProg(max > 0 ? Math.min(1, window.scrollY / max) : 0)
+        let a = ''
+        for (const [id] of SECCIONES) { const el = document.getElementById(id); if (el && el.getBoundingClientRect().top < window.innerHeight * 0.45) a = id }
+        setAct(a)
+      })
+    }
+    ver()
+    window.addEventListener('scroll', ver, { passive: true }); window.addEventListener('resize', ver)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', ver); window.removeEventListener('resize', ver) }
+  }, [])
+  return (
+    <nav className="lu-riel" aria-label="Secciones">
+      <span className="lu-riel__kw">{String(Math.round(prog * 100)).padStart(3, '0')}<small>%</small></span>
+      <div className="lu-riel__linea"><i style={{ transform: `scaleY(${prog})` }} /></div>
+      <ol>
+        {SECCIONES.map(([id, t]) => <li key={id}><button className={act === id ? 'on' : ''} onClick={() => ir(id)}><b />{t}</button></li>)}
+      </ol>
+    </nav>
+  )
 }
