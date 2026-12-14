@@ -28,6 +28,7 @@ const TARIFAS_DEMO = [
   { id: 't5', nombre: 'Gas Ahorro', compania: 'Compañía C', suministro: 'gas', para: 'todos', modalidad: 'fija', precioEnergia: 0.059, precioPotenciaP1: null, precioPotenciaP2: null, fijoDia: 0.33, permanenciaMeses: 12, notas: 'Revisión de caldera incluida' },
 ]
 const INFO_DEMO = {
+  demo: true,
   empresa: { nombre: 'Luminia', color: null, logo: null },
   contacto: { nombre: '', whatsapp: '' },
   tarifas: TARIFAS_DEMO,
