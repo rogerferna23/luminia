@@ -3,6 +3,7 @@
    DelegaSales, marca.css fuerza Inter. */
 @property --lu-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 .lu {
+  overflow-x: clip; /* el anillo de la portada no debe abrir scroll lateral */
   --bg: #040915; --ink: #F3F6FF; --txt: #D9E2F7; --mut: #93A3C8; --dim: #6F7FA6;
   --blue: #356AFF; --blue-d: #2453E0; --sky: #8FB3FF; --cyan: #4FD6FF; --viol: #8A6BFF;
   --blue-l: rgba(53,106,255,.18); --blue-ll: rgba(53,106,255,.08);
