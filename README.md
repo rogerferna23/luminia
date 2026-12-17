@@ -1,4 +1,4 @@
-# Luminia · Web de tarifas de luz y gas
+# HispanIA · Web de tarifas de luz y gas
 
 Web comercial: tarifas de varias compañías, trámites (cambio de compañía, alta nueva, cambio de
 titular, potencia…), comparador que lee la factura con IA y formulario «Te llamamos gratis».

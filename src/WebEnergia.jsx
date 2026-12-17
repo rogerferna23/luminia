@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { facturaComoImagen, webTarifasApi } from './api.js'
 import './web-energia.css'
 
-/* Luminia · web de luz y gas (paleta «azul eléctrico»).
+/* HispanIA · web de luz y gas (blanco y azul eléctrico).
    Recorrido en tres pasos: 1) sube tu factura, 2) mira tu estimación, 3) continúa con la compañía
    dejando nombre, DNI y dirección (la compañía te manda el contrato; el IBAN nunca pasa por aquí).
    La portada lleva un campo eléctrico en WebGL que sigue al cursor; el resto es claro y tranquilo.
@@ -12,7 +12,7 @@ import './web-energia.css'
 const IEE = 0.0511269632, IH = 0.00234, IVA = 0.21
 const eur = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : `${Math.round(n).toLocaleString('es-ES')} €`)
 const dec = (n, d) => (n == null ? '—' : Number(n).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }))
-const num = (v) => { if (v == null || v === '') return null; const s = String(v).replace(/[\s€]/g, ''); const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) && n >= 0 ? n : null }
+const num = (v) => { if (v == null || v === '') return null; const s = String(v).replace(/[\s€]/g, ''); const n = Number(s.includes(',') || /^[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) && n >= 0 ? n : null } // «1.234» = 1234 (miles), «0.129» = 0,129
 const iniciales = (s) => (String(s || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '·').toUpperCase()
 
 /** Coste de un año con una tarifa (igual que el servidor): impuestos y contador incluidos. */
@@ -191,7 +191,7 @@ function Web({ info, empresaId, token }) {
         <div className="lu-wrap">
           <a className="lu-logo" href="#" onClick={(x) => { x.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
             {empresa.logo ? <img src={empresa.logo} alt="" /> : <Pulso />}
-            <span>{empresa.nombre}</span>
+            <Marca nombre={empresa.nombre} />
           </a>
           <div className="lu-links">
             <button onClick={() => ir('lu-como')}>Cómo funciona</button>
@@ -508,7 +508,7 @@ function Web({ info, empresaId, token }) {
 
       <footer className="lu-foot">
         <div className="lu-wrap lu-cols">
-          <div><div className="lu-logo"><Pulso /><span>{empresa.nombre}</span></div><p>Revisión de facturas de luz y gas. Agentes comerciales de las compañías con las que trabajamos: cobramos una comisión de ellas si contratas.</p></div>
+          <div><div className="lu-logo"><Pulso /><Marca nombre={empresa.nombre} /></div><p>Revisión de facturas de luz y gas. Agentes comerciales de las compañías con las que trabajamos: cobramos una comisión de ellas si contratas.</p></div>
           <div><b>Trámites</b><p>Cambio de compañía · Alta nueva · Cambio de titular · Potencia · Luz y gas · Negocios</p></div>
           <div><b>Contacto</b><p>{waUrl ? <a href={waUrl} target="_blank" rel="noreferrer noopener">WhatsApp {contacto.whatsapp}</a> : <button className="lu-link lu-link--inv" onClick={() => ir('lu-ayuda')}>Pídenos ayuda</button>}</p></div>
         </div>
@@ -541,7 +541,7 @@ function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, 
   if (!e?.ok) return (
     <div>
       <h3>No podemos calcularlo todavía</h3>
-      <p className="lu-p">{e?.motivo || 'Faltan datos de la factura.'}</p>
+      <p className="lu-p">{(e?.motivo || 'Faltan datos de la factura.').replace(/\s*Añádelas en «Tarifas»\.?/, ' Escríbenos y lo miramos contigo.')}</p>
       <p className="lu-note">Revisa los datos de la izquierda: con la potencia, los días, el consumo y el total ya podemos compararla.</p>
       <button className="lu-btn lu-btn--line" onClick={ayuda} style={{ marginTop: 14 }}>Prefiero que me ayudéis</button>
     </div>
@@ -636,7 +636,13 @@ function Barra({ t, s, v, max, best, actual, onClick }) {
   )
 }
 
-/* Logo: el pulso de Luminia, que late una vez al cargar. */
+/* Logo: el pulso de HispanIA, que late una vez al cargar. */
+/* Nombre de la marca: si acaba en «IA» (HispanIA), esa parte va en azul, como en el logo. */
+function Marca({ nombre }) {
+  const m = /^(.+?)(IA)$/.exec(nombre || '')
+  return <span className="lu-marca">{m ? <>{m[1]}<b>{m[2]}</b></> : nombre}</span>
+}
+
 function Pulso() {
   return <svg className="lu-pulso" viewBox="0 0 56 24" aria-hidden="true"><path d="M1 13h14l3-6 5 14 5-19 4 11h23" /></svg>
 }
@@ -650,11 +656,11 @@ function Bandera({ w = 22 }) {
   )
 }
 
-/* Pulso, el robot de Luminia: blanco, con cascos azules, la bandera en el brazo y tu factura en las manos,
+/* Pulso, el robot de HispanIA: blanco, con cascos azules, la bandera en el brazo y tu factura en las manos,
    dentro de una casa de neón. Sonríe; mientras lee la factura, parpadea y las barras suben. */
 function Robot({ activo }) {
   return (
-    <svg className={`lu-robot${activo ? ' activo' : ''}`} viewBox="0 0 320 330" role="img" aria-label="Pulso, el robot de Luminia, con una factura en las manos">
+    <svg className={`lu-robot${activo ? ' activo' : ''}`} viewBox="0 0 320 330" role="img" aria-label="Pulso, el robot de HispanIA, con una factura en las manos">
       <defs>
         <linearGradient id="rbBlanco" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stopColor="#FFFFFF" /><stop offset=".6" stopColor="#EEF3FC" /><stop offset="1" stopColor="#CFDBF0" /></linearGradient>
         <linearGradient id="rbVisor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1B2648" /><stop offset="1" stopColor="#0A1026" /></linearGradient>

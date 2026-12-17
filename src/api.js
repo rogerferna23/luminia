@@ -30,7 +30,7 @@ const TARIFAS_DEMO = [
 ]
 const INFO_DEMO = {
   demo: true,
-  empresa: { nombre: 'Luminia', color: null, logo: null },
+  empresa: { nombre: 'HispanIA', color: null, logo: null },
   contacto: { nombre: '', whatsapp: '' },
   tarifas: TARIFAS_DEMO,
   tramites: ['Cambiar de compañía', 'Alta nueva', 'Cambio de titular', 'Cambiar la potencia', 'Luz y gas juntos', 'Tarifa para mi negocio', 'Otra consulta'],

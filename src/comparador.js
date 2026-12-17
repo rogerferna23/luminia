@@ -8,10 +8,17 @@ const texto = (v, n) => (v == null ? '' : String(v).trim().slice(0, n))
 const num = (v) => {
   if (v == null || v === '') return null
   const s = String(v).replace(/[\s€]/g, '')
-  const n = typeof v === 'number' ? v : Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s)
+  // «1.234,5» y «1.234» (miles con punto, como se escribe en España) → 1234,5 y 1234; «0.129» sigue siendo 0,129.
+  const miles = /^[1-9]\d{0,2}(\.\d{3})+$/.test(s)
+  const n = typeof v === 'number' ? v : Number(s.includes(',') || miles ? s.replace(/\./g, '').replace(',', '.') : s)
   return Number.isFinite(n) && n >= 0 ? n : null
 }
 const r2 = (n) => Math.round(n * 100) / 100
+// Precios en la unidad que usa el cálculo, aunque la factura los dé en otra:
+// energía en €/kWh (si pasa de 1 €, venía en €/MWh) y potencia en €/kW y día (si pasa de 1 €, venía por año).
+const porKwh = (x) => (x != null && x > 1 ? Math.round((x / 1000) * 1e6) / 1e6 : x)
+// P1 y P2 van juntos: si uno viene por año (P1 26,93 €/kW·año), el otro también aunque sea pequeño (P2 0,96).
+const porDia = (x, anual) => (x != null && anual ? Math.round((x / 365) * 1e6) / 1e6 : x)
 
 /* ── Constantes fiscales (luz y gas en España) ───────────────────────────── */
 export const IMPUESTO_ELECTRICO = 0.0511269632 // sobre energía + potencia
@@ -94,13 +101,13 @@ export function limpiarFactura(f = {}) {
     // Consumo del periodo por tramos (punta, llano, valle… en kWh): da el reparto real del cliente.
     consumoP,
     // Lo que paga ahora por la energía: un precio único o uno por tramo (P1…P3 / P1…P6).
-    precioEnergiaP: sum === 'luz' ? (porPeriodos(f, 'precioEnergiaP')?.length > 1 ? porPeriodos(f, 'precioEnergiaP') : null) : null,
+    precioEnergiaP: sum === 'luz' ? (porPeriodos(f, 'precioEnergiaP')?.length > 1 ? porPeriodos(f, 'precioEnergiaP').map(porKwh) : null) : null,
     // Cuándo consume, si lo ha contado (sin reparto en la factura): id de HABITOS.
     habitos: habitoDe(f.habitos)?.id || '',
     consumoAnualKwh: num(f.consumoAnualKwh),
-    precioEnergia: num(f.precioEnergia),
-    precioPotenciaP1: num(f.precioPotenciaP1),
-    precioPotenciaP2: num(f.precioPotenciaP2),
+    precioEnergia: porKwh(num(f.precioEnergia)),
+    precioPotenciaP1: porDia(num(f.precioPotenciaP1), Math.max(num(f.precioPotenciaP1) || 0, num(f.precioPotenciaP2) || 0) > 1),
+    precioPotenciaP2: porDia(num(f.precioPotenciaP2), Math.max(num(f.precioPotenciaP1) || 0, num(f.precioPotenciaP2) || 0) > 1),
     importeTotal: num(f.importeTotal),
     // Descuento de oferta que trae esta factura (€ del periodo, en positivo) y cuándo se acaba, si se sabe.
     // Sirve para el cliente al que se le termina el precio de bienvenida: quiere seguir pagando lo mismo en otra compañía.
@@ -229,7 +236,8 @@ export function encaja(t, f, kwh) {
 /** Lo que paga ahora al año: el importe de la factura llevado a 365 días, o calculado con sus precios. */
 export function actualAnual(f) {
   const kwh = consumoAnual(f)
-  const calculado = costeAnual({ suministro: f.suministro, kwh, kw: f.potenciaKw, kw2: f.potenciaKw2, precioEnergia: f.precioEnergia, p1: f.precioPotenciaP1, p2: f.precioPotenciaP2, fijoDia: f.fijoDia })
+  // Con sus precios por tramo y su reparto, si la factura los trae (sin ellos, una factura por tramos sin importe no se podía calcular).
+  const calculado = costeAnual({ suministro: f.suministro, kwh, kw: f.potenciaKw, kw2: f.potenciaKw2, kws: f.potenciaP?.length ? f.potenciaP : null, precioEnergia: f.precioEnergia, energiaP: f.precioEnergiaP, consumoP: f.consumoP, p1: f.precioPotenciaP1, p2: f.precioPotenciaP2, fijoDia: f.fijoDia })
   if (f.importeTotal && f.diasFacturados) {
     const total = r2(f.importeTotal * 365 / f.diasFacturados)
     // El desglose calculado se ajusta al total real para que las filas del informe sumen lo mismo.
