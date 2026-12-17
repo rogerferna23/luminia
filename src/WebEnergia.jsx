@@ -40,6 +40,7 @@ const PERFILES = {
 
 const I = {
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
+  bulb: <><path d="M9 18h6M10 21h4" /><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z" /><path d="M12 0v.5M4 3l.6.6M20 3l-.6.6M1 10h1M22 10h1" /></>,
   flame: <path d="M12 3c3 4 5 6.5 5 9.5a5 5 0 0 1-10 0C7 9.5 9 7 12 3z" />,
   dual: <><path d="M9 2 4 11h5l-1 7 6-9H9z" /><path d="M17 9c2 2.6 3 4.2 3 6a3 3 0 0 1-6 0c0-1.8 1-3.4 3-6z" /></>,
   shop: <><rect x="3" y="8" width="18" height="12" rx="2" /><path d="M8 8V5h8v3" /></>,
@@ -79,7 +80,7 @@ export default function WebEnergia({ empresaId, token }) {
   useEffect(() => {
     webTarifasApi.cargar(empresaId, token).then((d) => { setInfo(d); document.title = `${d.empresa.nombre} · Revisa tu factura de luz y gas` }).catch((e) => setError(e.message))
     const l = document.createElement('link')
-    l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Unbounded:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap'
+    l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap'
     document.head.appendChild(l)
     return () => l.remove()
   }, [empresaId, token])
@@ -205,15 +206,22 @@ function Web({ info, empresaId, token }) {
       <header className="lu-hero">
         <div className="lu-wrap lu-hero__in">
           <div className="lu-hero__txt">
-            <span className="lu-kicker"><i />Revisión gratis · en un minuto</span>
-            <h1>¿Podrías pagar menos por la <em>luz</em> o el <em>gas</em>?</h1>
+            <span className="lu-kicker"><i />Revisión gratis · en un minuto <Bandera /></span>
+            <h1>Que tu dinero se quede <em>en casa.</em></h1>
+            <p className="lu-sub">La inteligencia artificial al servicio <span>de las familias españolas.</span></p>
             <p className="lu-lead">Sube tu factura y {empresa.nombre} te dice si alguna oferta disponible te saldría mejor, con tu mismo consumo e impuestos incluidos.</p>
+            <ul className="lu-servicios" aria-label="Qué revisamos">
+              <li><Ico n="bulb" s={34} />Luz</li>
+              <li><Ico n="flame" s={34} />Gas</li>
+              <li><Ico n="dual" s={34} />Luz y gas</li>
+            </ul>
             <div className="lu-hero__cta">
-              <button className="lu-btn lu-btn--xl" onClick={() => { ir('lu-revisar'); setTimeout(elegirArchivo, 450) }}><Ico n="up" s={20} /> Revisar mi factura</button>
+              <button className="lu-btn lu-btn--xl lu-btn--pill" onClick={() => { ir('lu-revisar'); setTimeout(elegirArchivo, 450) }}>Analiza tu factura gratis <Ico n="arrow" s={22} /></button>
               {waUrl
                 ? <a className="lu-btn lu-btn--glass lu-btn--xl" href={waUrl} target="_blank" rel="noreferrer noopener"><Ico n="chat" s={20} /> Hablar con {empresa.nombre} por WhatsApp</a>
                 : <button className="lu-btn lu-btn--glass lu-btn--xl" onClick={ejemplo}>Ver un ejemplo</button>}
             </div>
+            <p className="lu-hero__sin">Sin compromiso. Tú decides.</p>
             <p className="lu-hero__priv"><Ico n="lock" s={15} />Tu factura solo se usa para calcular. No guardamos nada si no nos lo pides. <button onClick={() => ir('lu-privacidad')}>Cómo tratamos tus datos</button></p>
           </div>
           <div className="lu-hero__vis">
@@ -633,25 +641,77 @@ function Pulso() {
   return <svg className="lu-pulso" viewBox="0 0 56 24" aria-hidden="true"><path d="M1 13h14l3-6 5 14 5-19 4 11h23" /></svg>
 }
 
-/* Pulso, el robot de Luminia. En su visor late el pulso: una vez al cargar y sin parar mientras lee. */
+/* Bandera de España (franjas 1:2:1). */
+function Bandera({ w = 22 }) {
+  return (
+    <svg className="lu-bandera" width={w} height={w * 2 / 3} viewBox="0 0 30 20" aria-label="España" role="img">
+      <rect width="30" height="20" rx="2.5" fill="#C60B1E" /><rect y="5" width="30" height="10" fill="#FFC400" />
+    </svg>
+  )
+}
+
+/* Pulso, el robot de Luminia: blanco, con cascos azules, la bandera en el brazo y tu factura en las manos,
+   dentro de una casa de neón. Sonríe; mientras lee la factura, parpadea y las barras suben. */
 function Robot({ activo }) {
   return (
-    <svg className={`lu-robot${activo ? ' activo' : ''}`} viewBox="0 0 200 190" role="img" aria-label="Pulso, el robot de Luminia">
+    <svg className={`lu-robot${activo ? ' activo' : ''}`} viewBox="0 0 320 330" role="img" aria-label="Pulso, el robot de Luminia, con una factura en las manos">
       <defs>
-        <linearGradient id="luCab" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#25407E" /><stop offset="1" stopColor="#13234A" /></linearGradient>
-        <linearGradient id="luVis" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#071027" /><stop offset="1" stopColor="#0C1A3A" /></linearGradient>
-        <radialGradient id="luHalo"><stop offset="0" stopColor="#356AFF" stopOpacity=".55" /><stop offset="1" stopColor="#356AFF" stopOpacity="0" /></radialGradient>
+        <linearGradient id="rbBlanco" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stopColor="#FFFFFF" /><stop offset=".6" stopColor="#EEF3FC" /><stop offset="1" stopColor="#CFDBF0" /></linearGradient>
+        <linearGradient id="rbVisor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1B2648" /><stop offset="1" stopColor="#0A1026" /></linearGradient>
+        <linearGradient id="rbCasco" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#5A8CFF" /><stop offset="1" stopColor="#1546E0" /></linearGradient>
+        <radialGradient id="rbHalo"><stop offset="0" stopColor="#4F8BFF" stopOpacity=".35" /><stop offset="1" stopColor="#4F8BFF" stopOpacity="0" /></radialGradient>
+        <filter id="rbNeon" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        <filter id="rbBrillo" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.4" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
+        <filter id="rbSombra" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="6" stdDeviation="6" floodColor="#1C3D99" floodOpacity=".22" /></filter>
       </defs>
-      <ellipse cx="100" cy="104" rx="96" ry="84" fill="url(#luHalo)" />
-      <line x1="100" y1="44" x2="100" y2="22" stroke="#7FA2FF" strokeWidth="4" strokeLinecap="round" />
-      <path className="lu-robot__rayo" d="M103 4 92 21h8l-3 12 12-17h-8z" fill="#BFD0FF" />
-      <rect x="24" y="78" width="14" height="40" rx="7" fill="#1B2F63" stroke="#4B78FF" strokeWidth="2" />
-      <rect x="162" y="78" width="14" height="40" rx="7" fill="#1B2F63" stroke="#4B78FF" strokeWidth="2" />
-      <rect x="34" y="44" width="132" height="110" rx="34" fill="url(#luCab)" stroke="#4B78FF" strokeWidth="2.5" />
-      <rect x="50" y="70" width="100" height="56" rx="20" fill="url(#luVis)" stroke="#2C55D6" strokeWidth="1.5" />
-      <path className="lu-robot__pulso" d="M58 100h22l6-12 9 26 9-34 7 20h31" fill="none" stroke="#8FB3FF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="78" y="160" width="44" height="12" rx="6" fill="#1B2F63" />
-      <circle cx="64" cy="140" r="3" fill="#4B78FF" /><circle cx="136" cy="140" r="3" fill="#4B78FF" />
+
+      {/* Casa de neón */}
+      <ellipse cx="160" cy="170" rx="150" ry="150" fill="url(#rbHalo)" />
+      <path className="lu-robot__casa" d="M30 312V150L160 36l52 45.5V52h34v59.3L290 150v162" fill="none" stroke="#2F6BFF" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" filter="url(#rbNeon)" />
+      <ellipse cx="160" cy="318" rx="82" ry="8" fill="#1C3D99" opacity=".16" />
+
+      <g className="lu-robot__cuerpo" filter="url(#rbSombra)">
+        {/* Piernas */}
+        <rect x="122" y="268" width="32" height="44" rx="15" fill="url(#rbBlanco)" stroke="#C8D4EA" strokeWidth="1.5" />
+        <rect x="166" y="268" width="32" height="44" rx="15" fill="url(#rbBlanco)" stroke="#C8D4EA" strokeWidth="1.5" />
+        {/* Torso */}
+        <rect x="108" y="196" width="104" height="90" rx="40" fill="url(#rbBlanco)" stroke="#C8D4EA" strokeWidth="1.5" />
+        <rect x="140" y="214" width="40" height="34" rx="12" fill="none" stroke="#5BD8FF" strokeWidth="3" filter="url(#rbBrillo)" opacity=".85" />
+        {/* Brazo derecho (con la bandera) */}
+        <rect x="200" y="204" width="34" height="62" rx="16" fill="url(#rbBlanco)" stroke="#C8D4EA" strokeWidth="1.5" transform="rotate(-14 217 235)" />
+        <g transform="rotate(-14 217 226)"><rect x="205" y="216" width="24" height="16" rx="2" fill="#C60B1E" /><rect x="205" y="220" width="24" height="8" fill="#FFC400" /></g>
+        {/* Cabeza */}
+        <ellipse cx="76" cy="146" rx="15" ry="26" fill="url(#rbCasco)" />
+        <ellipse cx="244" cy="146" rx="15" ry="26" fill="url(#rbCasco)" />
+        <rect x="80" y="84" width="160" height="122" rx="56" fill="url(#rbBlanco)" stroke="#C8D4EA" strokeWidth="1.5" />
+        <ellipse cx="80" cy="146" rx="9" ry="18" fill="none" stroke="#8FD8FF" strokeWidth="3" filter="url(#rbBrillo)" />
+        <ellipse cx="240" cy="146" rx="9" ry="18" fill="none" stroke="#8FD8FF" strokeWidth="3" filter="url(#rbBrillo)" />
+        <rect x="98" y="102" width="124" height="86" rx="38" fill="url(#rbVisor)" />
+        <path d="M112 122c6-10 18-14 34-14" fill="none" stroke="#fff" strokeOpacity=".18" strokeWidth="5" strokeLinecap="round" />
+        <g className="lu-robot__cara" fill="none" stroke="#5BE3FF" strokeWidth="6" strokeLinecap="round" filter="url(#rbBrillo)">
+          <path className="lu-robot__ojo" d="M124 150q12-16 24 0" />
+          <path className="lu-robot__ojo" d="M172 150q12-16 24 0" />
+          <path d="M148 164q12 10 24 0" />
+        </g>
+      </g>
+
+      {/* La factura, sujeta con las dos manos */}
+      <g className="lu-robot__factura" transform="rotate(-9 128 248)">
+        <rect x="84" y="196" width="88" height="108" rx="7" fill="#fff" stroke="#D3DCEE" strokeWidth="1.5" filter="url(#rbSombra)" />
+        <path d="M108 208 96 228h9l-4 15 14-21h-9l4-14z" fill="#2F6BFF" />
+        <rect x="122" y="214" width="38" height="5" rx="2.5" fill="#C9D4EA" />
+        <rect x="122" y="225" width="30" height="5" rx="2.5" fill="#C9D4EA" />
+        <rect x="96" y="252" width="62" height="4" rx="2" fill="#DCE3F2" />
+        <rect x="96" y="262" width="44" height="4" rx="2" fill="#DCE3F2" />
+        <rect x="96" y="272" width="54" height="4" rx="2" fill="#DCE3F2" />
+        <g fill="#2F6BFF">
+          <rect className="lu-robot__barra" x="138" y="284" width="5" height="8" rx="1.5" />
+          <rect className="lu-robot__barra" x="146" y="278" width="5" height="14" rx="1.5" />
+          <rect className="lu-robot__barra" x="154" y="270" width="5" height="22" rx="1.5" />
+        </g>
+      </g>
+      <circle cx="90" cy="266" r="14" fill="url(#rbBlanco)" stroke="#C8D4EA" strokeWidth="1.5" />
+      <circle cx="176" cy="256" r="14" fill="url(#rbBlanco)" stroke="#C8D4EA" strokeWidth="1.5" />
     </svg>
   )
 }
@@ -682,7 +742,7 @@ void main(){
   float tt = t * (1.0 + e * 1.6);
 
   vec3 azul = vec3(0.21, 0.42, 1.0), cian = vec3(0.24, 0.80, 1.0), viol = vec3(0.50, 0.36, 1.0);
-  vec3 col = mix(vec3(0.012, 0.024, 0.062), vec3(0.030, 0.050, 0.125), uv.y);
+  vec3 col = vec3(0.0); // luz acumulada; al final se pinta en azul sobre fondo blanco
 
   // Aurora de plasma
   vec2 q = vec2(fbm(w * 1.25 + vec2(0.0, tt * 0.045)), fbm(w * 1.25 + vec2(5.2, -tt * 0.05)));
@@ -737,11 +797,14 @@ void main(){
     col += cian * exp(-dc * dc * 900.0) * exp(-edad * 2.2) * 0.9;
   }
 
-  float vig = smoothstep(1.35, 0.3, length((uv - 0.5) * vec2(1.0, 1.15)));
-  col *= mix(0.6, 1.0, vig);
-  col = col / (1.0 + col * 0.35);
-  col += (h21(gl_FragCoord.xy + fract(t)) - 0.5) * 0.012;
-  o = vec4(col, 1.0);
+  // Modo claro: la energía es tinta azul sobre un fondo blanco azulado.
+  vec3 base = mix(vec3(0.925, 0.950, 1.0), vec3(0.985, 0.990, 1.0), uv.y);
+  float a = 1.0 - exp(-dot(col, vec3(0.3, 0.4, 0.3)) * 0.9);
+  vec3 tono = mix(vec3(0.16, 0.38, 1.0), vec3(0.30, 0.78, 1.0), clamp(col.g / max(col.b, 0.001) - 0.35, 0.0, 1.0));
+  vec3 fin = mix(base, tono, a * 0.55);
+  fin += vec3(1.0) * pow(a, 3.0) * 0.25;
+  fin += (h21(gl_FragCoord.xy + fract(t)) - 0.5) * 0.008;
+  o = vec4(fin, 1.0);
 }`
 
 /* Para que el fondo se acelere mientras la IA lee la factura. */
