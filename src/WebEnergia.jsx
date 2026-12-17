@@ -288,6 +288,7 @@ function Web({ info, empresaId, token }) {
                 <div className="lu-card lu-card--res">
                   <Resultado e={e} res={res} deEjemplo={deEjemplo} opcion={opcion} ahorra={ahorra} periodo={periodo} dias={dias} anualOk={anualOk}
                     enPeriodo={enPeriodo} maximo={maximo} form={form} elegir={setElegidaId}
+                    habito={(id) => { setFase('calculando'); estudiar({ factura: { ...res.factura, habitos: id } }) }}
                     continuar={() => { setPaso3(true); setTimeout(() => ir('lu-continuar'), 60) }} subir={elegirArchivo} ayuda={() => ayuda('Cambiar de compañía')} />
                 </div>
               </div>
@@ -516,7 +517,12 @@ function Web({ info, empresaId, token }) {
 }
 
 /* Resultado de la revisión: los cuatro casos (ahorro, ya pagas bien, faltan datos, sin oferta). */
-function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, enPeriodo, maximo, form, elegir, continuar, subir, ayuda }) {
+// Si el servidor no manda los hábitos (versión anterior), los mismos que en server/energia.js → HABITOS.
+const HABITOS_WEB = [
+  { id: 'fuera', nombre: 'Fuera de casa entre semana' }, { id: 'casa', nombre: 'Alguien en casa todo el día' },
+  { id: 'noche', nombre: 'Mucho por la noche' }, { id: 'dia', nombre: 'Sobre todo de día' },
+]
+function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, enPeriodo, maximo, form, elegir, continuar, subir, ayuda, habito }) {
   if (!res) return (
     <div className="lu-vacio">
       <h3>Tu estimación</h3>
@@ -551,14 +557,28 @@ function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, 
           <p className="lu-p">Con tu consumo, ahora mismo ninguna de nuestras tarifas te sale más barata. Te recomendamos quedarte como estás.</p>
         </>
       )}
+      {e.bonoSocial && !deEjemplo && <p className="lu-warn">Tu factura tiene <b>bono social</b>. Con una tarifa del mercado libre lo perderías, y con él la protección frente a cortes. Si no ahorras claramente, te conviene quedarte.</p>}
+      {e.promo?.anual > 0 && !deEjemplo && (
+        <p className="lu-note">Ahora tienes un descuento de oferta de unos {eur(e.promo.anual)} al año{e.promo.fin ? ` que se acaba el ${new Date(e.promo.fin).toLocaleDateString('es-ES')}` : ''}. Cuando termine pagarías unos {eur(e.promo.totalSin)} al año
+          {opcion && opcion.ahorroTrasPromo > 0 ? <>: con «{opcion.tarifa.nombre}» pagarías {eur(opcion.ahorroTrasPromo)} menos que entonces.</> : '.'}</p>
+      )}
       <div className="lu-bars">
         <Barra t={`Ahora${form.comercializadora && !deEjemplo ? ` · ${form.comercializadora}` : ''}`} s="Lo que pagas, según tu factura" v={enPeriodo(e.actual.total)} max={enPeriodo(maximo)} actual />
         {e.opciones.map((o) => (
           <Barra key={o.tarifa.id} best={o.tarifa.id === opcion.tarifa.id && o.ahorro > 0} t={`${o.tarifa.nombre}${o.tarifa.compania ? ` · ${o.tarifa.compania}` : ''}`} v={enPeriodo(o.total)} max={enPeriodo(maximo)}
             onClick={o.ahorro > 0 ? () => elegir(o.tarifa.id) : undefined}
-            s={`${o.tarifa.modalidad === 'indexada' ? 'Indexada' : 'Fijo'} · ${o.tarifa.permanenciaMeses ? `${o.tarifa.permanenciaMeses} m de permanencia` : 'sin permanencia'} · ${o.ahorro >= 0 ? `${eur(enPeriodo(o.ahorro))} menos` : `${eur(enPeriodo(-o.ahorro))} más`}`} />
+            s={`${o.tarifa.modalidad === 'indexada' ? 'Indexada' : 'Fijo'}${o.tarifa.porTramos ? ' · 3 precios (punta, llano, valle)' : ''} · ${o.tarifa.permanenciaMeses ? `${o.tarifa.permanenciaMeses} m de permanencia` : 'sin permanencia'} · ${o.ahorro >= 0 ? `${eur(enPeriodo(o.ahorro))} menos` : `${eur(enPeriodo(-o.ahorro))} más`}`} />
         ))}
       </div>
+      {e.mejorTramos && e.reparto !== 'factura' && !deEjemplo && (
+        <div className="lu-note" style={{ marginTop: 14 }}>
+          <p style={{ margin: '0 0 8px' }}><b>{e.reparto === 'habitos' ? `Calculado para: ${e.habito?.nombre?.toLowerCase()}.` : '¿Cuándo gastáis más luz?'}</b> {e.reparto === 'habitos' ? '¿No es así? Elige otra opción.' : 'Tu factura no trae el consumo por horas. Las tarifas con 3 precios salen más baratas si gastas de noche o en fin de semana: dinos cómo es tu casa y lo afinamos.'}</p>
+          <div className="lu-seg lu-seg--sm" role="group" aria-label="Cuándo gastáis más luz" style={{ flexWrap: 'wrap' }}>
+            {(e.habitos || HABITOS_WEB).map((h) => <button key={h.id} aria-pressed={res?.factura?.habitos === h.id} title={h.pregunta} onClick={() => habito(h.id)}>{h.nombre}</button>)}
+          </div>
+        </div>
+      )}
+      {e.mejorParecida && e.mejorParecida.tarifa.id !== e.mejor.tarifa.id && !deEjemplo && <p className="lu-note">Si prefieres algo parecido a lo que tienes ({e.tieneTramos ? 'con precios por horas' : 'un solo precio todo el día'}): «{e.mejorParecida.tarifa.nombre}», {e.mejorParecida.ahorro > 0 ? `${eur(e.mejorParecida.ahorro)} menos al año` : 'no te ahorra'}.</p>}
       {ahorra && (deEjemplo
         ? <><button className="lu-btn" disabled style={{ marginTop: 18 }}>Sube tu factura para continuar</button><p className="lu-note">Esto es un ejemplo: con él no se puede contratar. <button className="lu-link" onClick={subir}>Subir mi factura</button></p></>
         : <button className="lu-btn lu-btn--xl" style={{ marginTop: 18 }} onClick={continuar}>Ver condiciones y continuar <Ico n="arrow" s={18} /></button>)}
