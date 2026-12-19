@@ -1,6 +1,6 @@
 // api.js — Datos de la web: del panel de DelegaSales (modo real) o de ejemplo (modo demostración).
 //
-// Modo real: con VITE_EMPRESA y VITE_TOKEN (los del enlace «Web con tus tarifas» de
+// Modo real: con la empresa y el token del enlace «Web con tus tarifas» de
 // Energía → Ajustes y formulario). Las tarifas, la lectura de la factura con IA y los contactos
 // van al servidor de DelegaSales por /api (Vercel lo reenvía, ver vercel.json).
 // Modo demostración: sin esas variables. Tarifas de ejemplo, el cálculo se hace en el navegador
@@ -8,7 +8,11 @@
 import { compararTarifas, limpiarFactura } from './comparador.js'
 export { facturaComoImagen } from './imagen.js'
 
-export const DEMO = !(import.meta.env.VITE_EMPRESA && import.meta.env.VITE_TOKEN)
+// Los del enlace «Web con tus tarifas» del panel de HispanIA (no son secretos: van en el propio enlace público).
+// Se pueden cambiar con VITE_EMPRESA y VITE_TOKEN; con VITE_DEMO=1 la web va sin servidor.
+export const EMPRESA = import.meta.env.VITE_EMPRESA || '90367217-9dc6-42e5-b86d-c3ff77ff7dc9'
+export const TOKEN = import.meta.env.VITE_TOKEN || '9IiOTnd0WP32'
+export const DEMO = import.meta.env.VITE_DEMO === '1' || !(EMPRESA && TOKEN)
 
 async function publica(ruta, cuerpo) {
   let r
@@ -87,7 +91,8 @@ const demo = {
 }
 
 const real = {
-  cargar: (emp, tok) => publica(`/api/energia-web/${emp}/${tok}`),
+  // La marca de esta web es HispanIA, se llame como se llame la empresa en el panel.
+  cargar: (emp, tok) => publica(`/api/energia-web/${emp}/${tok}`).then((d) => ({ ...d, empresa: { ...d.empresa, nombre: 'HispanIA' } })),
   estudio: (emp, tok, cuerpo) => publica(`/api/energia-web/${emp}/${tok}/estudio`, cuerpo),
   contacto: (emp, tok, cuerpo) => publica(`/api/energia-web/${emp}/${tok}/contacto`, cuerpo),
 }
