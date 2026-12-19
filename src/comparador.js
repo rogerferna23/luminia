@@ -216,6 +216,21 @@ export function costeAnual({ suministro, kwh, kw, kw2, kws, precioEnergia, energ
 /** Las potencias contratadas de la factura en orden de tramo (P1…P6, o P1 y P2). */
 const potenciasDe = (f) => (f.potenciaP?.length ? f.potenciaP : [f.potenciaKw, f.potenciaKw2 || f.potenciaKw])
 
+/** ¿La tarifa es de la compañía que ya tiene? Por marca (con sus comercializadoras de referencia y nombres largos). */
+const MARCAS = [
+  ['iberdrola', 'curenergia'], ['endesa', 'energia xxi'], ['naturgy', 'comercializadora regulada', 'gas natural'],
+  ['totalenergies', 'total energies'], ['repsol'], ['octopus'], ['nexus'], ['holaluz'], ['edp', 'baser'],
+]
+const plano = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+export function mismaCompania(compania, actual) {
+  const a = plano(actual), c = plano(compania)
+  if (!a || !c) return false
+  const marca = MARCAS.find((m) => m.some((x) => c.includes(x)))
+  if (marca) return marca.some((x) => a.includes(x))
+  const w = c.split(' ').find((x) => x.length > 3)
+  return !!w && a.includes(w)
+}
+
 /** ¿Encaja la tarifa con esta factura? Suministro, tipo de cliente, peaje y rango de consumo. */
 export function encaja(t, f, kwh) {
   if (t.activa === false || t.suministro !== f.suministro) return false
@@ -271,7 +286,8 @@ export function compararTarifas(factura, tarifas = []) {
   const habito = !f.consumoP?.length && habitoDe(f.habitos)
   const consumoP = f.consumoP?.length ? f.consumoP : habito ? habito.reparto : null
   const opciones = tarifas
-    .filter((t) => encaja(t, f, kwh))
+    // Si ya está con esa compañía, no se le recomienda la misma: se trata de que cambie a otra.
+    .filter((t) => encaja(t, f, kwh) && !mismaCompania(t.compania, f.comercializadora))
     .map((t) => {
       const c = costeAnual({
         suministro: f.suministro, kwh, kw: f.potenciaKw, kw2: f.potenciaKw2, kws, consumoP,
@@ -286,6 +302,7 @@ export function compararTarifas(factura, tarifas = []) {
     .filter(Boolean)
     // Más ahorro primero: cada euro cuenta. Solo a igual ahorro (±1 €), la que no tiene permanencia.
     .sort((a, b) => (Math.abs(b.ahorro - a.ahorro) > 1 ? b.ahorro - a.ahorro : (a.tarifa.permanenciaMeses - b.tarifa.permanenciaMeses) || b.ahorro - a.ahorro))
+  if (!opciones.length && f.comercializadora && tarifas.some((t) => encaja(t, f, kwh))) return { ok: false, motivo: `No hay tarifas de otras compañías para ti: las que encajan son de ${f.comercializadora}, la que ya tienes.` }
   if (!opciones.length) return { ok: false, motivo: `No hay tarifas de ${f.suministro}${familiaAcceso(f.tarifaAcceso) ? ` ${f.tarifaAcceso}` : ''} activas para ${cliente === 'empresa' ? 'empresas' : 'particulares'} con este consumo. Añádelas en «Tarifas».`, actual, kwh }
   const mejor = opciones[0]
   // Oferta que se acaba: lo que pagaría sin el descuento, para comparar también con eso.

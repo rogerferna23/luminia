@@ -619,7 +619,7 @@ function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, 
   if (!e?.ok) return (
     <div>
       <h3>{/^No hay tarifas/.test(e?.motivo || '') ? 'Todavía no tenemos oferta para ti' : 'No podemos calcularlo todavía'}</h3>
-      <p className="lu-p">{/^No hay tarifas/.test(e?.motivo || '') ? `Ahora mismo no tenemos una oferta para tu tipo de suministro${/3\.0/.test(e.motivo) ? ' (3.0TD, más de 15 kW)' : ' (hogares y negocios de hasta 15 kW)'}. Estamos sumando tarifas: vuelve a mirarlo pronto. Mientras, quédate como estás.` : (e?.motivo || 'Faltan datos de la factura.')}</p>
+      <p className="lu-p">{/otras compañías/.test(e?.motivo || '') ? `Ya estás con ${form.comercializadora || 'esa compañía'} y ahora mismo no tenemos ofertas de otras compañías que te encajen. Estamos sumando tarifas: vuelve a mirarlo pronto.` : /^No hay tarifas/.test(e?.motivo || '') ? `Ahora mismo no tenemos una oferta para tu tipo de suministro${/3\.0/.test(e.motivo) ? ' (3.0TD, más de 15 kW)' : ' (hogares y negocios de hasta 15 kW)'}. Estamos sumando tarifas: vuelve a mirarlo pronto. Mientras, quédate como estás.` : (e?.motivo || 'Faltan datos de la factura.')}</p>
       {!/^No hay tarifas/.test(e?.motivo || '') && <p className="lu-note">Revisa los datos de la izquierda: con la potencia, los días, el consumo y el total ya podemos compararla.</p>}
       <button className="lu-btn lu-btn--line" onClick={ayuda} style={{ marginTop: 14 }}>Prefiero que me ayudéis</button>
     </div>
