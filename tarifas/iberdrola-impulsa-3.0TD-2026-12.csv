@@ -1,5 +1,0 @@
-compania,nombre,suministro,acceso,para,modalidad,precioEnergia,energiaP1,energiaP2,energiaP3,energiaP4,energiaP5,energiaP6,potenciaP1,potenciaP2,potenciaP3,potenciaP4,potenciaP5,potenciaP6,descuentoPct,descuentoMeses,permanenciaMeses,notas
-Iberdrola,Impulsa 24h,luz,3.0TD,todos,fija,0.289,,,,,,,0.0597,0.0325,0.0196,0.0153,0.0122,0.0103,20,12,12,Mismo precio a todas horas
-Iberdrola,Impulsa Estable,luz,3.0TD,todos,fija,0.304,,,,,,,0.0204,0.0204,0.0204,0.0204,0.0204,0.0204,20,12,12,"Potencia igual en los 6 periodos, con 20 % de descuento el primer año"
-Iberdrola,Impulsa Nocturna,luz,3.0TD,todos,fija,0.217,0.4123,0.4123,0.4123,0.4123,0.4123,0.2864,0.0597,0.0325,0.0196,0.0153,0.0122,0.0103,20,12,12,"Más barata de 22:00 a 08:00, todos los días"
-Iberdrola,Impulsa Negocios (día),luz,3.0TD,todos,fija,0.234,0.294,0.294,0.294,0.294,0.294,0.434,0.0597,0.0325,0.0196,0.0153,0.0122,0.0103,20,12,12,"Más barata de 08:00 a 17:00, de lunes a viernes"

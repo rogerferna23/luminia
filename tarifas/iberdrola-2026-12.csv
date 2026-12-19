@@ -1,0 +1,18 @@
+compania,nombre,suministro,acceso,para,modalidad,precioEnergia,energiaP1,energiaP2,energiaP3,energiaP4,energiaP5,energiaP6,potenciaP1,potenciaP2,potenciaP3,potenciaP4,potenciaP5,potenciaP6,fijoDia,descuentoPct,descuentoMeses,permanenciaMeses,consumoMin,consumoMax,potenciaMin,potenciaMax,notas
+Iberdrola,Impulsa 24h,luz,3.0TD,todos,fija,0.289,,,,,,,0.0597,0.0325,0.0196,0.0153,0.0122,0.0103,,20,12,12,,,,,Mismo precio a todas horas
+Iberdrola,Impulsa Estable,luz,3.0TD,todos,fija,0.304,,,,,,,0.0204,0.0204,0.0204,0.0204,0.0204,0.0204,,20,12,12,,,,,"Potencia igual en los 6 periodos, con 20 % de descuento el primer año"
+Iberdrola,Impulsa Nocturna,luz,3.0TD,todos,fija,0.217,0.4123,0.4123,0.4123,0.4123,0.4123,0.2864,0.0597,0.0325,0.0196,0.0153,0.0122,0.0103,,20,12,12,,,,,"Más barata de 22:00 a 08:00, todos los días"
+Iberdrola,Impulsa Negocios (día),luz,3.0TD,todos,fija,0.234,0.294,0.294,0.294,0.294,0.294,0.434,0.0597,0.0325,0.0196,0.0153,0.0122,0.0103,,20,12,12,,,,,"Más barata de 08:00 a 17:00, de lunes a viernes"
+Iberdrola,Plan Hogar Especial,luz,2.0TD,todos,fija,0.2646,,,,,,,0.0849,0.0548,,,,,,15,12,12,,,,10,Potencia más barata en valle
+Iberdrola,Plan Ahorro Eficiente,luz,2.0TD,todos,fija,0.2135,,,,,,,0.1123,0.1123,,,,,,15,12,12,,,,10,"Por bloques al mes: 0,110 € los primeros 100 kWh con el descuento, más caro a partir de ahí (media con 250 kWh/mes). Con factura electrónica y Asistente Smart Hogar"
+Iberdrola,Plan Volver Vacaciones,luz,2.0TD,todos,fija,0.25,,,,,,,0.1123,0.1123,,,,,,25,12,12,,,,10,"50 % en verano, fines de semana y festivos (de media, un 25 %). Con factura electrónica y Asistente Smart Hogar"
+Iberdrola,Impulsa 24h,luz,2.0TD,todos,fija,0.2284,,,,,,,0.1178,0.1178,,,,,,20,12,12,,,,10,Mismo precio a todas horas. Con factura electrónica y Asistente Smart Hogar
+Iberdrola,Plan Estable,luz,2.0TD,todos,fija,0.2265,,,,,,,0.1123,0.1123,,,,,,15,12,12,,,,10,Mejor precio de potencia. Con factura electrónica y Asistente Smart Hogar
+Iberdrola,Plan Hogar Especial,luz,2.0TD,todos,fija,0.2696,,,,,,,0.0849,0.0548,,,,,,15,12,12,,,10,15,Potencia más barata en valle
+Iberdrola,Plan Ahorro Eficiente,luz,2.0TD,todos,fija,0.2135,,,,,,,0.1123,0.1123,,,,,,15,12,12,,,10,15,"Por bloques al mes: 0,110 € los primeros 100 kWh con el descuento, más caro a partir de ahí (media con 250 kWh/mes). Con factura electrónica y Pack Digital Negocios"
+Iberdrola,Plan Volver Vacaciones,luz,2.0TD,todos,fija,0.25,,,,,,,0.1123,0.1123,,,,,,25,12,12,,,10,15,"50 % en verano, fines de semana y festivos (de media, un 25 %). Con factura electrónica y Pack Digital Negocios"
+Iberdrola,Impulsa 24h,luz,2.0TD,todos,fija,0.2284,,,,,,,0.1178,0.1178,,,,,,20,12,12,,,10,15,Mismo precio a todas horas. Con factura electrónica y Pack Digital Negocios
+Iberdrola,Plan Estable,luz,2.0TD,todos,fija,0.2265,,,,,,,0.1123,0.1123,,,,,,15,12,12,,,10,15,Mejor precio de potencia. Con factura electrónica y Pack Digital Negocios
+Iberdrola,Gas RL.1 Exclusivo,gas,RL.1,todos,fija,0.1406,,,,,,,,,,,,,0.2153,10,12,12,,5000,,,Para hasta 5000 kWh al año
+Iberdrola,Gas RL.2 Exclusivo,gas,RL.2,todos,fija,0.1392,,,,,,,,,,,,,0.3676,10,12,12,5000,15000,,,Para 5000 a 15.000 kWh al año
+Iberdrola,Gas RL.3 Exclusivo,gas,RL.3,todos,fija,0.1392,,,,,,,,,,,,,0.7078,10,12,12,15000,50000,,,Para 15.000 a 50.000 kWh al año

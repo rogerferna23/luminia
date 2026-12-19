@@ -36,7 +36,34 @@ const TARIFAS_REALES = [
   { ...IMPULSA, id: 'ib-estable', nombre: 'Impulsa Estable', precioEnergia: 0.304, potenciaP: Array(6).fill(0.0204), notas: 'Potencia igual en los 6 periodos, con 20 % de descuento el primer año' },
   { ...IMPULSA, id: 'ib-nocturna', nombre: 'Impulsa Nocturna', precioEnergia: 0.217, energiaP: [...Array(5).fill(mezcla(0.217, 0.434, 0.1)), mezcla(0.217, 0.434, 0.68)], potenciaP: POT_IMPULSA, notas: 'Más barata de 22:00 a 08:00, todos los días' },
   { ...IMPULSA, id: 'ib-negocios', nombre: 'Impulsa Negocios (día)', precioEnergia: 0.234, energiaP: [...Array(5).fill(mezcla(0.234, 0.434, 0.7)), 0.434], potenciaP: POT_IMPULSA, notas: 'Más barata de 08:00 a 17:00, de lunes a viernes' },
-].map((t) => ({ ...t, precioPotenciaP1: t.potenciaP[0], precioPotenciaP2: t.potenciaP[1] }))
+
+  // Iberdrola · 2.0TD (hasta 15 kW). Top de tarifas del 15/12/2026, sin impuestos. Potencia en €/kW y día.
+  // Hasta 10 kW de P1 y de 10 a 15 kW tienen precios propios. El comparador elige por la potencia de la factura;
+  // En la lista de la web, las de hasta 10 kW salen en Hogar y las de 10 a 15 kW (y las 3.0TD) en Negocio.
+  // Descuento = el del plan («Solo Plan»); no se cuentan los extras por contratar packs o servicios.
+  // Plan OMIE (indexado, OMIE + 0,030) no se incluye: sin un precio de mercado fiable no se puede comparar.
+  ...[['particular', { potenciaMax: 10 }, 0.2646], ['empresa', { potenciaMin: 10, potenciaMax: 15 }, 0.2696]].flatMap(([para, tope, hogarEspecial]) => {
+    const T = { compania: 'Iberdrola', suministro: 'luz', acceso: '2.0TD', para: 'todos', ...tope, modalidad: 'fija', descuentoMeses: 12, permanenciaMeses: 12, fijoDia: null }
+    const req = 'Con factura electrónica y ' + (para === 'empresa' ? 'Pack Digital Negocios' : 'Asistente Smart Hogar')
+    return [
+      { ...T, id: `ib-hogar-especial-${para}`, nombre: 'Plan Hogar Especial', precioEnergia: hogarEspecial, potenciaP: [0.0849, 0.0548], descuentoPct: 15, notas: 'Potencia más barata en valle' },
+      // Precio por bloques de consumo al mes: 0,1293 hasta 100 kWh, 0,2580 de 101 a 200 y 0,2930 desde 201.
+      // Como precio único va la media con 250 kWh al mes (3.000 al año, un piso familiar).
+      { ...T, id: `ib-ahorro-eficiente-${para}`, nombre: 'Plan Ahorro Eficiente', precioEnergia: 0.2135, potenciaP: [0.1123, 0.1123], descuentoPct: 15, notas: `Por bloques al mes: 0,110 € los primeros 100 kWh con el descuento, más caro a partir de ahí (media con 250 kWh/mes). ${req}` },
+      // 50 % solo en vacaciones de verano, fines de semana (desde el viernes a las 15 h), festivos, Semana Santa y Navidad:
+      // en torno a la mitad del consumo del año, así que de media es un 25 %.
+      { ...T, id: `ib-volver-vacaciones-${para}`, nombre: 'Plan Volver Vacaciones', precioEnergia: 0.25, potenciaP: [0.1123, 0.1123], descuentoPct: 25, notas: `50 % en verano, fines de semana y festivos (de media, un 25 %). ${req}` },
+      { ...T, id: `ib-impulsa-24h-${para}`, nombre: 'Impulsa 24h', precioEnergia: 0.2284, potenciaP: [0.1178, 0.1178], descuentoPct: 20, notas: `Mismo precio a todas horas. ${req}` },
+      { ...T, id: `ib-estable-${para}`, nombre: 'Plan Estable', precioEnergia: 0.2265, potenciaP: [0.1123, 0.1123], descuentoPct: 15, notas: `Mejor precio de potencia. ${req}` },
+    ]
+  }),
+  // Gas · RL.1 a RL.3 (por consumo al año). Término fijo de €/mes a €/día; 10 % en la energía el primer año.
+  ...[['1', 6.55, 0.1406, null, 5000], ['2', 11.18, 0.1392, 5000, 15000], ['3', 21.53, 0.1392, 15000, 50000]].map(([n, fijoMes, e, min, max]) => ({
+    id: `ib-gas-rl${n}`, compania: 'Iberdrola', nombre: `Gas RL.${n} Exclusivo`, suministro: 'gas', acceso: `RL.${n}`, para: 'todos', modalidad: 'fija',
+    precioEnergia: e, fijoDia: Math.round(fijoMes * 12 / 365 * 1e4) / 1e4, descuentoPct: 10, descuentoMeses: 12, permanenciaMeses: 12, consumoMin: min, consumoMax: max,
+    notas: `Para ${min ? `${min.toLocaleString('es-ES')} a ` : 'hasta '}${max.toLocaleString('es-ES')} kWh al año`,
+  })),
+].map((t) => ({ ...t, precioPotenciaP1: t.potenciaP?.[0] ?? null, precioPotenciaP2: t.potenciaP?.[1] ?? null }))
 
 /* ── Modo sin servidor ───────────────────────────────────────────────────── */
 const INFO_DEMO = {

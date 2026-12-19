@@ -33,14 +33,19 @@ const PERFILES = {
     { id: 'g', t: 'Casa grande', s: '5 o más, o calefacción eléctrica', kwh: 5500, kw: 5.75, gas: 9000 },
   ],
   empresa: [
-    { id: 'p', t: 'Oficina o tienda', s: 'Local pequeño', kwh: 6000, kw: 6.9, gas: 8000 },
-    { id: 'm', t: 'Bar o restaurante', s: 'Cocina y cámaras', kwh: 15000, kw: 10.35, gas: 20000 },
-    { id: 'g', t: 'Taller o nave', s: 'Maquinaria', kwh: 25000, kw: 13.85, gas: 30000 },
+    { id: 'p', t: 'Oficina o tienda', s: 'Local pequeño', kwh: 8000, kw: 10.39, gas: 8000 },
+    { id: 'm', t: 'Bar o restaurante', s: 'Cocina y cámaras', kwh: 15000, kw: 12.12, gas: 20000 },
+    { id: 'g', t: 'Taller o nave', s: 'Maquinaria', kwh: 25000, kw: 13.86, gas: 30000 },
   ],
 }
-// Para tarifas 3.0TD (más de 15 kW): mismos tamaños, pero de negocio o casa grande con más potencia.
-const PERFILES_30 = { p: { t: 'Local o comercio', kwh: 30000, kw: 20 }, m: { t: 'Restaurante o taller', kwh: 60000, kw: 30 }, g: { t: 'Nave o pequeña industria', kwh: 120000, kw: 50 } }
+// Para tarifas 3.0TD (más de 15 kW): mismos tamaños, con más potencia. Hogar y negocio por separado.
+const PERFILES_30 = {
+  particular: { p: { t: 'Casa con aerotermia', s: 'Calefacción eléctrica', kwh: 9000, kw: 16 }, m: { t: 'Chalet grande', s: 'Mucha potencia en casa', kwh: 13000, kw: 18 }, g: { t: 'Chalet con piscina o coche eléctrico', s: 'Consumo muy alto', kwh: 18000, kw: 22 } },
+  empresa: { p: { t: 'Local o comercio', s: 'Tienda u oficina grande', kwh: 30000, kw: 20 }, m: { t: 'Bar o restaurante', s: 'Cocina y cámaras', kwh: 60000, kw: 30 }, g: { t: 'Taller o nave', s: 'Maquinaria', kwh: 120000, kw: 50 } },
+}
 const es30 = (t) => (familiaAcceso(t.acceso) || (t.potenciaP?.length > 2 || t.energiaP?.length > 3 ? '3.0' : '2.0')) === '3.0'
+/** Dónde sale en la lista: más de 10 kW o 3.0TD → Negocio; hasta 10 kW → Hogar; si no dice nada, en los dos. */
+const vistaDe = (t) => (t.suministro !== 'luz' ? '' : es30(t) || t.potenciaMin >= 10 ? 'empresa' : t.potenciaMax != null && t.potenciaMax <= 10 ? 'particular' : '')
 /** Precio de la energía del primer año, con el descuento de la tarifa (si dura al menos un año o siempre). */
 const precioAno1 = (t) => (t.precioEnergia == null ? null : t.descuentoPct > 0 && (!t.descuentoMeses || t.descuentoMeses >= 12) ? t.precioEnergia * (1 - t.descuentoPct / 100) : t.precioEnergia)
 
@@ -130,18 +135,24 @@ function Web({ info, empresaId, token }) {
   const ir = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const elegirArchivo = () => archivo.current?.click()
 
-  const perfiles = PERFILES[para]
+  // Si todas las tarifas de luz son 3.0TD, los ejemplos son de más de 15 kW (de hogar o de negocio, según lo elegido).
+  const solo30 = tarifas.some((t) => t.suministro === 'luz') && tarifas.filter((t) => t.suministro === 'luz').every(es30)
+  const perfiles = solo30 ? PERFILES[para].map((p) => ({ ...p, ...PERFILES_30[para][p.id] })) : PERFILES[para]
   const pf = perfiles.find((p) => p.id === perfil) || perfiles[1]
   const haySum = (s) => tarifas.some((t) => t.suministro === s)
-  const perfilDe = (t) => (t.suministro === 'luz' && es30(t) ? PERFILES_30[pf.id] : pf)
+  const perfilDe = (t) => (t.suministro === 'luz' && es30(t) ? PERFILES_30[para][pf.id] : pf)
   const mesDe = (t) => {
     const q = perfilDe(t)
+    // Fuera del tramo de la tarifa (consumo de gas, potencia) no tiene sentido dar un precio para este ejemplo.
+    const k = t.suministro === 'gas' ? q.gas : q.kwh
+    if ((t.consumoMin != null && k <= t.consumoMin) || (t.consumoMax != null && k > t.consumoMax)) return null
+    if (t.suministro === 'luz' && ((t.potenciaMin != null && q.kw <= t.potenciaMin) || (t.potenciaMax != null && q.kw > t.potenciaMax))) return null
     if (!es30(t) && !t.energiaP && !t.descuentoPct) { const a = costeAnual(t, t.suministro === 'gas' ? q.gas : q.kwh, q.kw); return a && a / 12 }
     const c = costeTarifa({ suministro: t.suministro, kwh: t.suministro === 'gas' ? q.gas : q.kwh, kw: q.kw, kws: t.potenciaP ? Array(t.potenciaP.length).fill(q.kw) : null, precioEnergia: t.precioEnergia, energiaP: t.energiaP, p1: t.precioPotenciaP1, p2: t.precioPotenciaP2, potenciaP: t.potenciaP, fijoDia: t.fijoDia, descuentoPct: t.descuentoPct, descuentoMeses: t.descuentoMeses, cuotaMes: t.cuotaMes })
     return c && c.total / 12
   }
   const visibles = useMemo(() => tarifas
-    .filter((t) => t.suministro === filtro.sum && (t.para === 'todos' || t.para === para) && (filtro.mod === 'todas' || t.modalidad === filtro.mod))
+    .filter((t) => t.suministro === filtro.sum && (t.para === 'todos' || t.para === para) && vistaDe(t) !== (para === 'empresa' ? 'particular' : 'empresa') && (filtro.mod === 'todas' || t.modalidad === filtro.mod))
     .sort((a, b) => (mesDe(a) ?? 1e9) - (mesDe(b) ?? 1e9)), [tarifas, filtro, para, perfil]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function estudiar(cuerpo) {
@@ -361,7 +372,7 @@ function Web({ info, empresaId, token }) {
                   <h3>Lo que pagarías al mes, más o menos</h3>
                   {!visibles.length ? <p className="lu-note">Aún no tenemos tarifas para esto. Pídenos ayuda y te asesoramos.</p> : (
                     <div className="lu-bars">
-                      {visibles.slice(0, 4).map((t) => <Barra key={t.id} t={`${t.nombre}${t.compania ? ` · ${t.compania}` : ''}`} v={mesDe(t)} max={Math.max(...visibles.slice(0, 4).map((x) => mesDe(x) || 0))} s={`${t.modalidad === 'indexada' ? 'Indexada, varía cada mes' : 'Precio fijo'} · ${t.permanenciaMeses ? `${t.permanenciaMeses} meses de permanencia` : 'sin permanencia'}`} />)}
+                      {visibles.filter((t) => mesDe(t) != null).slice(0, 4).map((t, _i, top) => <Barra key={t.id} t={`${t.nombre}${t.compania ? ` · ${t.compania}` : ''}`} v={mesDe(t)} max={Math.max(...top.map((x) => mesDe(x) || 0))} s={`${t.modalidad === 'indexada' ? 'Indexada, varía cada mes' : 'Precio fijo'} · ${t.permanenciaMeses ? `${t.permanenciaMeses} meses de permanencia` : 'sin permanencia'}`} />)}
                     </div>
                   )}
                   <button className="lu-btn" style={{ marginTop: 20 }} onClick={() => { setModo('factura'); elegirArchivo() }}>Calcular con mi factura</button>
@@ -449,7 +460,7 @@ function Web({ info, empresaId, token }) {
               <div>
                 <span className="lu-sec">03 · Ofertas</span>
 <h2>Tarifas disponibles</h2>
-                <p className="lu-lead">Precios tal cual, sin impuestos, y lo que costarían al mes{tarifas.some(es30) ? ' en un negocio de ese tamaño' : ` en un ${pf.t.toLowerCase()}`}.</p>
+                <p className="lu-lead">Precios tal cual, sin impuestos, y lo que costarían al mes{para === 'empresa' ? ' en un negocio de ese tamaño' : ' en una casa de ese tamaño'}.</p>
               </div>
             </div>
             {info.tarifasEjemplo && <p className="lu-demo">Tarifas y compañías de ejemplo, ficticias. No son ofertas reales.</p>}
@@ -477,7 +488,7 @@ function Web({ info, empresaId, token }) {
                     <div className="lu-tar__co"><span>{iniciales(t.compania || t.nombre)}</span>{t.compania || 'Tarifa'}{info.tarifasEjemplo && <em>Ejemplo</em>}{es30(t) && <em className="lu-tar__peaje">3.0TD · más de 15 kW</em>}</div>
                     <h3>{t.nombre}</h3>
                     <div className="lu-tar__price"><b>{dec(pe, 3)}</b><small>€/kWh {impuestos ? 'con impuestos' : 'sin impuestos'}{t.descuentoPct > 0 ? ' · primer año' : ''}{t.energiaP ? ' · en horas baratas' : ''}</small></div>
-                    {mesDe(t) && <p className="lu-tar__mes">≈ {eur(mesDe(t))} al mes en un {perfilDe(t).t.toLowerCase()} ({dec(perfilDe(t).kw, 0)} kW)</p>}
+                    {mesDe(t) && <p className="lu-tar__mes">≈ {eur(mesDe(t))} al mes en un {perfilDe(t).t.toLowerCase()} ({t.suministro === 'gas' ? `${perfilDe(t).gas.toLocaleString('es-ES')} kWh de gas al año` : `${dec(perfilDe(t).kw, perfilDe(t).kw % 1 ? 1 : 0)} kW`})</p>}
                     <ul className="lu-chips">
                       <li>{t.modalidad === 'indexada' ? 'Indexada · varía cada mes' : 'Precio fijo'}</li>
                       {t.descuentoPct > 0 && <li>−{dec(t.descuentoPct, 0)} % en energía{t.descuentoMeses ? ` ${t.descuentoMeses} meses` : ''}</li>}
@@ -502,7 +513,7 @@ function Web({ info, empresaId, token }) {
                 )
               })}
             </div>
-            <p className="lu-note">El coste al mes incluye impuesto eléctrico, IVA del 21 % y alquiler del contador{tarifas.some(es30) ? `, con ${PERFILES_30[pf.id].kwh.toLocaleString('es-ES')} kWh al año y ${PERFILES_30[pf.id].kw} kW en las tarifas 3.0TD, y el descuento del primer año` : `, con ${pf.kwh.toLocaleString('es-ES')} kWh al año y ${dec(pf.kw, 2)} kW`}.</p>
+            <p className="lu-note">El coste al mes incluye {filtro.sum === 'gas' ? 'impuesto de hidrocarburos e IVA del 21 %' : 'impuesto eléctrico, IVA del 21 % y alquiler del contador'} y el descuento del primer año, con {filtro.sum === 'gas' ? `${pf.gas.toLocaleString('es-ES')} kWh de gas al año` : `${pf.kwh.toLocaleString('es-ES')} kWh al año y ${dec(pf.kw, 2)} kW`}{filtro.sum === 'luz' && visibles.some(es30) ? ` (en las tarifas 3.0TD, de más de 15 kW: ${PERFILES_30[para][pf.id].kwh.toLocaleString('es-ES')} kWh al año y ${PERFILES_30[para][pf.id].kw} kW)` : ''}. Si una tarifa no es para ese consumo o esa potencia, no damos precio al mes.</p>
           </div>
         </section>
 

@@ -231,6 +231,11 @@ export function encaja(t, f, kwh) {
   if (f.suministro === 'gas' && rl(t.acceso) && rl(f.tarifaAcceso) && rl(t.acceso) !== rl(f.tarifaAcceso)) return false
   if (t.consumoMin != null && kwh < t.consumoMin) return false
   if (t.consumoMax != null && kwh > t.consumoMax) return false
+  // Potencia contratada (P1, kW): hay tarifas solo hasta 10 kW, o de 10 a 15 kW.
+  if (f.suministro === 'luz' && f.potenciaKw) {
+    if (t.potenciaMin != null && f.potenciaKw <= t.potenciaMin) return false
+    if (t.potenciaMax != null && f.potenciaKw > t.potenciaMax) return false
+  }
   return true
 }
 
