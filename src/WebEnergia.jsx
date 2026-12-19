@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { facturaComoImagen, webTarifasApi } from './api.js'
 import './web-energia.css'
 
-/* HispanIA · web de luz y gas (blanco y azul eléctrico).
+/* HispanIA · web de luz y gas (modo oscuro, azul eléctrico).
    Recorrido en tres pasos: 1) sube tu factura, 2) mira tu estimación, 3) continúa con la compañía
    dejando nombre, DNI y dirección (la compañía te manda el contrato; el IBAN nunca pasa por aquí).
    La portada lleva un campo eléctrico en WebGL que sigue al cursor; el resto es claro y tranquilo.
@@ -748,7 +748,7 @@ void main(){
   float tt = t * (1.0 + e * 1.6);
 
   vec3 azul = vec3(0.21, 0.42, 1.0), cian = vec3(0.24, 0.80, 1.0), viol = vec3(0.50, 0.36, 1.0);
-  vec3 col = vec3(0.0); // luz acumulada; al final se pinta en azul sobre fondo blanco
+  vec3 col = mix(vec3(0.012, 0.024, 0.062), vec3(0.030, 0.050, 0.125), uv.y);
 
   // Aurora de plasma
   vec2 q = vec2(fbm(w * 1.25 + vec2(0.0, tt * 0.045)), fbm(w * 1.25 + vec2(5.2, -tt * 0.05)));
@@ -803,14 +803,11 @@ void main(){
     col += cian * exp(-dc * dc * 900.0) * exp(-edad * 2.2) * 0.9;
   }
 
-  // Modo claro: la energía es tinta azul sobre un fondo blanco azulado.
-  vec3 base = mix(vec3(0.925, 0.950, 1.0), vec3(0.985, 0.990, 1.0), uv.y);
-  float a = 1.0 - exp(-dot(col, vec3(0.3, 0.4, 0.3)) * 0.9);
-  vec3 tono = mix(vec3(0.16, 0.38, 1.0), vec3(0.30, 0.78, 1.0), clamp(col.g / max(col.b, 0.001) - 0.35, 0.0, 1.0));
-  vec3 fin = mix(base, tono, a * 0.55);
-  fin += vec3(1.0) * pow(a, 3.0) * 0.25;
-  fin += (h21(gl_FragCoord.xy + fract(t)) - 0.5) * 0.008;
-  o = vec4(fin, 1.0);
+  float vig = smoothstep(1.35, 0.3, length((uv - 0.5) * vec2(1.0, 1.15)));
+  col *= mix(0.6, 1.0, vig);
+  col = col / (1.0 + col * 0.35);
+  col += (h21(gl_FragCoord.xy + fract(t)) - 0.5) * 0.012;
+  o = vec4(col, 1.0);
 }`
 
 /* Para que el fondo se acelere mientras la IA lee la factura. */
