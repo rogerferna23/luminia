@@ -19,30 +19,42 @@ async function publica(ruta, cuerpo) {
   return d
 }
 
-/* ── Modo demostración ───────────────────────────────────────────────────── */
-const TARIFAS_DEMO = [
-  { id: 't1', nombre: 'Precio Fijo 12', compania: 'Compañía A', suministro: 'luz', para: 'particular', modalidad: 'fija', precioEnergia: 0.129, precioPotenciaP1: 0.0898, precioPotenciaP2: 0.0277, fijoDia: null, permanenciaMeses: 0, notas: 'Mismo precio todo el día' },
-  { id: 't2', nombre: 'Tranquila', compania: 'Compañía B', suministro: 'luz', para: 'particular', modalidad: 'fija', precioEnergia: 0.124, precioPotenciaP1: 0.095, precioPotenciaP2: 0.03, fijoDia: null, permanenciaMeses: 12, notas: 'Precio garantizado 12 meses' },
-  { id: 't3', nombre: 'Mercado', compania: 'Compañía D', suministro: 'luz', para: 'todos', modalidad: 'indexada', precioEnergia: 0.112, precioPotenciaP1: 0.086, precioPotenciaP2: 0.026, fijoDia: null, permanenciaMeses: 0, notas: 'Sigue el precio del mercado' },
-  { id: 't6', nombre: 'Tres Tramos', compania: 'Compañía C', suministro: 'luz', para: 'particular', modalidad: 'fija', precioEnergia: 0.137, energiaP: [0.215, 0.141, 0.082], precioPotenciaP1: 0.085, precioPotenciaP2: 0.024, fijoDia: null, permanenciaMeses: 0, notas: 'Punta, llano y valle: barata de noche y en fin de semana' },
-  { id: 't4', nombre: 'Pyme Plus', compania: 'Compañía B', suministro: 'luz', para: 'empresa', modalidad: 'fija', precioEnergia: 0.117, precioPotenciaP1: 0.099, precioPotenciaP2: 0.032, fijoDia: null, permanenciaMeses: 12, notas: '' },
-  { id: 't5', nombre: 'Gas Ahorro', compania: 'Compañía C', suministro: 'gas', para: 'todos', modalidad: 'fija', precioEnergia: 0.059, precioPotenciaP1: null, precioPotenciaP2: null, fijoDia: 0.33, permanenciaMeses: 12, notas: 'Revisión de caldera incluida' },
-]
+/* ── Tarifas ──────────────────────────────────────────────────────────────── */
+// Iberdrola · Impulsa · 3.0TD (más de 15 kW). Precios del 15/12/2026, sin impuestos.
+// Potencia en €/kW y día (P1…P6); energía en €/kWh. 20 % de descuento en la energía el primer año
+// («Solo Plan»; no se cuenta el 5 % extra que exige contratar Urgencias Eléctricas). Permanencia 12 meses.
+// Nocturna y Negocios tienen un precio en horas promocionadas y otro fuera de ellas; la factura trae el
+// consumo por periodos (P1…P6), no por horas, así que cada periodo lleva una mezcla de los dos:
+//  · Nocturna (promo 22-08 h todos los días): P6 (noche y fines de semana) ≈ 68 % en horas promo;
+//    P1…P5 (día entre semana) ≈ 10 % (de 22 a 24 h).
+//  · Negocios día (promo 8-17 h de lunes a viernes): P1…P5 ≈ 70 % en horas promo; P6, ninguna.
+const mezcla = (promo, base, parte) => Math.round((promo * parte + base * (1 - parte)) * 1e4) / 1e4
+const POT_IMPULSA = [0.0597, 0.0325, 0.0196, 0.0153, 0.0122, 0.0103]
+const IMPULSA = { compania: 'Iberdrola', suministro: 'luz', acceso: '3.0TD', para: 'todos', modalidad: 'fija', descuentoPct: 20, descuentoMeses: 12, permanenciaMeses: 12, fijoDia: null }
+const TARIFAS_REALES = [
+  { ...IMPULSA, id: 'ib-24h', nombre: 'Impulsa 24h', precioEnergia: 0.289, potenciaP: POT_IMPULSA, notas: 'Mismo precio a todas horas' },
+  { ...IMPULSA, id: 'ib-estable', nombre: 'Impulsa Estable', precioEnergia: 0.304, potenciaP: Array(6).fill(0.0204), notas: 'Potencia igual en los 6 periodos, con 20 % de descuento el primer año' },
+  { ...IMPULSA, id: 'ib-nocturna', nombre: 'Impulsa Nocturna', precioEnergia: 0.217, energiaP: [...Array(5).fill(mezcla(0.217, 0.434, 0.1)), mezcla(0.217, 0.434, 0.68)], potenciaP: POT_IMPULSA, notas: 'Más barata de 22:00 a 08:00, todos los días' },
+  { ...IMPULSA, id: 'ib-negocios', nombre: 'Impulsa Negocios (día)', precioEnergia: 0.234, energiaP: [...Array(5).fill(mezcla(0.234, 0.434, 0.7)), 0.434], potenciaP: POT_IMPULSA, notas: 'Más barata de 08:00 a 17:00, de lunes a viernes' },
+].map((t) => ({ ...t, precioPotenciaP1: t.potenciaP[0], precioPotenciaP2: t.potenciaP[1] }))
+
+/* ── Modo sin servidor ───────────────────────────────────────────────────── */
 const INFO_DEMO = {
   demo: true,
+  tarifasEjemplo: false,
   empresa: { nombre: 'HispanIA', color: null, logo: null },
   contacto: { nombre: '', whatsapp: '' },
-  tarifas: TARIFAS_DEMO,
+  tarifas: TARIFAS_REALES,
   tramites: ['Cambiar de compañía', 'Alta nueva', 'Cambio de titular', 'Cambiar la potencia', 'Luz y gas juntos', 'Tarifa para mi negocio', 'Otra consulta'],
   franjas: ['Lo antes posible', 'Por la mañana (9 a 14 h)', 'Por la tarde (16 a 20 h)'],
-  acepto: 'Quiero que revisen mi factura y que me contacten por WhatsApp o por teléfono para darme el estudio de ahorro y, si me interesa, para el cambio. Si decido cambiarme, acepto que mis datos se pasen a la gestora de la comercializadora para preparar el contrato.',
+  acepto: 'Quiero cambiarme de tarifa. Acepto que usen mis datos y mi factura para preparar el contrato (se pasan a la gestora de la comercializadora) y que me contacten por correo, WhatsApp o teléfono solo para completar el cambio.',
 }
 const demo = {
   cargar: async () => INFO_DEMO,
   estudio: async (_e, _t, cuerpo) => {
     if (cuerpo.imagen) throw new Error('Esta es una versión de demostración y aún no lee facturas. Prueba con la factura de ejemplo o pon los datos a mano.')
     const factura = limpiarFactura(cuerpo.factura || {})
-    return { factura, estudio: compararTarifas(factura, TARIFAS_DEMO) }
+    return { factura, estudio: compararTarifas(factura, TARIFAS_REALES) }
   },
   contacto: async () => { throw new Error('Esta es una versión de demostración: el formulario todavía no envía nada.') },
 }

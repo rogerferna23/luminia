@@ -39,7 +39,7 @@ export const ETAPAS = [
 ]
 const ID_ETAPAS = ETAPAS.map((e) => e.id)
 
-export const ACEPTO_FORMULARIO = 'Quiero que revisen mi factura y que me contacten por WhatsApp o por teléfono para darme el estudio de ahorro y, si me interesa, para el cambio. Si decido cambiarme, acepto que mis datos se pasen a la gestora de la comercializadora para preparar el contrato.'
+export const ACEPTO_FORMULARIO = 'Quiero cambiarme de tarifa. Acepto que usen mis datos y mi factura para preparar el contrato (se pasan a la gestora de la comercializadora) y que me contacten por correo, WhatsApp o teléfono solo para completar el cambio.'
 
 /* ── Documento de identidad ──────────────────────────────────────────────── */
 const LETRAS = 'TRWAGMYFPDXBNJZSQVHLCKE'
@@ -223,7 +223,8 @@ export function encaja(t, f, kwh) {
   if (t.para && t.para !== 'todos' && t.para !== cliente) return false
   // Sin peaje apuntado, una tarifa con seis tramos es de 3.0TD y las demás de 2.0TD (hogares y pymes pequeñas).
   const a = familiaAcceso(t.acceso) || (t.potenciaP?.length > 2 || t.energiaP?.length > 3 ? '3.0' : '2.0')
-  const b = familiaAcceso(f.tarifaAcceso) || (f.potenciaKw > 15 ? '3.0' : '')
+  // Sin peaje en la factura, lo dice la potencia: hasta 15 kW es 2.0TD (hogares y pequeños negocios), más es 3.0TD.
+  const b = familiaAcceso(f.tarifaAcceso) || (f.potenciaKw > 15 ? '3.0' : f.potenciaKw ? '2.0' : '')
   if (f.suministro === 'luz' && a && b && a !== b) return false
   // Gas: el peaje (RL.1, RL.2…) va por consumo anual; si los dos lo dicen, tienen que coincidir.
   const rl = (s) => /RL\.?\s*(\d)/i.exec(String(s || ''))?.[1] || ''

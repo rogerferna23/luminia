@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { facturaComoImagen, webTarifasApi } from './api.js'
+import { costeAnual as costeTarifa, familiaAcceso } from './comparador.js'
 import './web-energia.css'
 
 /* HispanIA · web de luz y gas (modo oscuro, azul eléctrico).
@@ -37,6 +38,11 @@ const PERFILES = {
     { id: 'g', t: 'Taller o nave', s: 'Maquinaria', kwh: 25000, kw: 13.85, gas: 30000 },
   ],
 }
+// Para tarifas 3.0TD (más de 15 kW): mismos tamaños, pero de negocio o casa grande con más potencia.
+const PERFILES_30 = { p: { t: 'Local o comercio', kwh: 30000, kw: 20 }, m: { t: 'Restaurante o taller', kwh: 60000, kw: 30 }, g: { t: 'Nave o pequeña industria', kwh: 120000, kw: 50 } }
+const es30 = (t) => (familiaAcceso(t.acceso) || (t.potenciaP?.length > 2 || t.energiaP?.length > 3 ? '3.0' : '2.0')) === '3.0'
+/** Precio de la energía del primer año, con el descuento de la tarifa (si dura al menos un año o siempre). */
+const precioAno1 = (t) => (t.precioEnergia == null ? null : t.descuentoPct > 0 && (!t.descuentoMeses || t.descuentoMeses >= 12) ? t.precioEnergia * (1 - t.descuentoPct / 100) : t.precioEnergia)
 
 const I = {
   bolt: <path d="M13 2 4 14h7l-1 8 9-12h-7z" />,
@@ -54,10 +60,16 @@ const I = {
   lock: <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
   edit: <path d="M4 20h4L20 8l-4-4L4 16z" />,
+  ia: <><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><rect x="7" y="7" width="10" height="10" rx="3" /><path d="M10 11.5h.01M14 11.5h.01M10 14h4" /></>,
+  nocall: <><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /><path d="M3 3l18 18" /></>,
+  free: <><path d="M20 12v9H4v-9" /><path d="M2 7h20v5H2zM12 21V7" /><path d="M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7z" /></>,
+  doc: <><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></>,
 }
 const Ico = ({ n, s = 22 }) => <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{I[n]}</svg>
 
 const FAQ = [
+  ['¿Me va a llamar algún comercial?', 'No. Aquí no hay comerciales ni llamadas para venderte nada. La revisión la hace una IA y tú decides. Solo si eliges cambiarte y nos dejas tus datos, te escribimos o te llamamos para completar el contrato.'],
+  ['¿Qué necesito para cambiarme?', 'El DNI del titular por las dos caras, la factura (si ya la subiste, la tenemos), un teléfono, un correo y la cuenta bancaria para domiciliar los recibos, que se da al firmar el contrato con la compañía. Si cambias de titular, también el DNI del titular actual; si es un alta nueva, el certificado de la instalación eléctrica.'],
   ['¿Me cortarán la luz al cambiar?', 'No. Los cables y el contador son los mismos; solo cambia quién te factura. El cambio se hace sin cortes y suele tardar entre unos días y tres semanas.'],
   ['¿Cuánto me cuesta?', 'Nada. La revisión es gratis. Si contratas una tarifa a través de nosotros, la compañía nos paga una comisión; tu precio es el mismo que si fueras directamente.'],
   ['¿Con quién firmo el contrato?', 'Directamente con la comercializadora. Ella te envía el contrato para firmar y es quien te factura.'],
@@ -67,7 +79,7 @@ const FAQ = [
   ['¿Y si tengo bono social?', 'El bono social solo se puede tener con las comercializadoras de referencia. Si lo tienes, te lo diremos antes de proponerte nada.'],
 ]
 const VACIO = { suministro: 'luz', comercializadora: '', potenciaKw: '', diasFacturados: '', consumoKwh: '', importeTotal: '', esEmpresa: false }
-const EJEMPLO = { suministro: 'luz', comercializadora: 'Factura de ejemplo', potenciaKw: '4,6', diasFacturados: '30', consumoKwh: '268', importeTotal: '92,40', esEmpresa: false }
+const EJEMPLO = { suministro: 'luz', comercializadora: 'Factura de ejemplo', potenciaKw: '20', diasFacturados: '30', consumoKwh: '3200', importeTotal: '1180,00', esEmpresa: true }
 const CAMPOS_N = ['potenciaKw', 'diasFacturados', 'consumoKwh', 'importeTotal']
 const aForm = (f) => ({ suministro: f.suministro || 'luz', comercializadora: f.comercializadora || '', esEmpresa: !!f.esEmpresa, ...Object.fromEntries(CAMPOS_N.map((k) => [k, f[k] == null ? '' : String(f[k]).replace('.', ',')])) })
 const deForm = (f) => ({ ...f, ...Object.fromEntries(CAMPOS_N.map((k) => [k, num(f[k])])) })
@@ -121,7 +133,13 @@ function Web({ info, empresaId, token }) {
   const perfiles = PERFILES[para]
   const pf = perfiles.find((p) => p.id === perfil) || perfiles[1]
   const haySum = (s) => tarifas.some((t) => t.suministro === s)
-  const mesDe = (t) => { const a = costeAnual(t, t.suministro === 'gas' ? pf.gas : pf.kwh, pf.kw); return a && a / 12 }
+  const perfilDe = (t) => (t.suministro === 'luz' && es30(t) ? PERFILES_30[pf.id] : pf)
+  const mesDe = (t) => {
+    const q = perfilDe(t)
+    if (!es30(t) && !t.energiaP && !t.descuentoPct) { const a = costeAnual(t, t.suministro === 'gas' ? q.gas : q.kwh, q.kw); return a && a / 12 }
+    const c = costeTarifa({ suministro: t.suministro, kwh: t.suministro === 'gas' ? q.gas : q.kwh, kw: q.kw, kws: t.potenciaP ? Array(t.potenciaP.length).fill(q.kw) : null, precioEnergia: t.precioEnergia, energiaP: t.energiaP, p1: t.precioPotenciaP1, p2: t.precioPotenciaP2, potenciaP: t.potenciaP, fijoDia: t.fijoDia, descuentoPct: t.descuentoPct, descuentoMeses: t.descuentoMeses, cuotaMes: t.cuotaMes })
+    return c && c.total / 12
+  }
   const visibles = useMemo(() => tarifas
     .filter((t) => t.suministro === filtro.sum && (t.para === 'todos' || t.para === para) && (filtro.mod === 'todas' || t.modalidad === filtro.mod))
     .sort((a, b) => (mesDe(a) ?? 1e9) - (mesDe(b) ?? 1e9)), [tarifas, filtro, para, perfil]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -141,6 +159,15 @@ function Web({ info, empresaId, token }) {
     if (!/^image\/|application\/pdf/.test(f.type)) { setAviso('Sube una foto o un PDF de la factura.'); return }
     setFase('leyendo')
     try { const img = await facturaComoImagen(f); setImagen(img); await estudiar({ imagen: img }) } catch (e) { setFase(''); setAviso(e.message) }
+  }
+  // Al recalcular se conserva lo que la IA leyó (tramos, P1…P6, precios, peaje); si cambias la potencia, mandan tus kW.
+  const conLeido = (f) => {
+    const l = res?.factura
+    if (!l || deEjemplo) return f
+    const g = { ...l, ...f }
+    if (num(f.potenciaKw) !== l.potenciaKw) { g.potenciaP = null; g.potenciaKw2 = null }
+    if (num(f.consumoKwh) !== l.consumoKwh) g.consumoAnualKwh = null
+    return g
   }
   const calcular = (f = form) => { setFase('calculando'); setDeEjemplo(mismo(f, EJEMPLO)); return estudiar({ factura: deForm(f) }) }
   const ejemplo = () => { setImagen(''); setForm(EJEMPLO); setManual(true); setModo('factura'); ir('lu-revisar'); calcular(EJEMPLO) }
@@ -206,10 +233,10 @@ function Web({ info, empresaId, token }) {
       <header className="lu-hero">
         <div className="lu-wrap lu-hero__in">
           <div className="lu-hero__txt">
-            <span className="lu-kicker"><i />Revisión gratis · en un minuto <Bandera /></span>
+            <span className="lu-kicker"><i />Sin comerciales · sin llamadas · gratis <Bandera /></span>
             <h1>Que tu dinero se quede <em>en casa.</em></h1>
             <p className="lu-sub">La inteligencia artificial al servicio <span>de las familias españolas.</span></p>
-            <p className="lu-lead">Sube tu factura y {empresa.nombre} te dice si alguna oferta disponible te saldría mejor, con tu mismo consumo e impuestos incluidos.</p>
+            <p className="lu-lead">Sube tu factura y nuestra IA la analiza al momento: te dice si te sale a cuenta cambiar y cuánto ahorrarías, con tu mismo consumo e impuestos incluidos. Nadie te llama ni te insiste. Decides tú.</p>
             <ul className="lu-servicios" aria-label="Qué revisamos">
               <li><Ico n="bulb" s={34} />Luz</li>
               <li><Ico n="flame" s={34} />Gas</li>
@@ -232,6 +259,20 @@ function Web({ info, empresaId, token }) {
       </header>
 
       <main className="lu-claro">
+        <section className="lu-band lu-sin" id="lu-sin">
+          <div className="lu-wrap">
+            <span className="lu-sec">Así funciona HispanIA</span>
+            <h2>Aquí no hay comerciales</h2>
+            <p className="lu-lead">Una inteligencia artificial hecha para que las familias y los negocios de España paguen lo justo por la luz. Gratis, sin compromiso y sin que nadie te persiga.</p>
+            <ul className="lu-promesas">
+              <li><span><Ico n="ia" s={26} /></span><b>Lo hace una IA, no un vendedor</b><p>Lee tu factura en segundos y te enseña los números tal cual. Sin argumentos de venta.</p></li>
+              <li><span><Ico n="nocall" s={26} /></span><b>Nadie te va a llamar</b><p>Para revisar tu factura no te pedimos teléfono ni correo. Solo si tú decides cambiarte.</p></li>
+              <li><span><Ico n="free" s={26} /></span><b>Gratis y sin compromiso</b><p>Mirar no cuesta nada ni te obliga a nada. Si no te sale a cuenta, te lo decimos claro.</p></li>
+              <li><span><Ico n="doc" s={26} /></span><b>Si te cambias, lo hacemos todo</b><p>Nos dejas tus datos y tramitamos el cambio con la compañía. Sin cortes y sin papeleo para ti.</p></li>
+            </ul>
+          </div>
+        </section>
+
         <section className="lu-band" id="lu-revisar" aria-live="polite">
           <div className="lu-wrap">
             <div className="lu-head">
@@ -272,7 +313,7 @@ function Web({ info, empresaId, token }) {
                     <>
                       <div className="lu-card__top"><h3>{deEjemplo ? 'Factura de ejemplo' : 'Lo que pone tu factura'}</h3><button className="lu-link" onClick={() => { setManual(false); setRes(null); setImagen(''); setAviso(''); setDeEjemplo(false); setPaso3(false) }}>Subir otra</button></div>
                       <p className="lu-note"><Ico n="edit" s={14} /> Si algo no cuadra, cámbialo y recalculamos sin volver a empezar.</p>
-                      <form className="lu-form" onSubmit={(x) => { x.preventDefault(); setImagen(''); calcular() }}>
+                      <form className="lu-form" onSubmit={(x) => { x.preventDefault(); calcular(conLeido(form)) }}>
                         <label>Suministro<select value={form.suministro} onChange={(x) => setForm({ ...form, suministro: x.target.value })}><option value="luz">Luz</option>{haySum('gas') && <option value="gas">Gas</option>}</select></label>
                         <label>Compañía actual<input value={form.comercializadora} onChange={(x) => setForm({ ...form, comercializadora: x.target.value })} placeholder="Tu compañía" /></label>
                         {form.suministro === 'luz' && <label>Potencia (kW)<input inputMode="decimal" value={form.potenciaKw} onChange={(x) => setForm({ ...form, potenciaKw: x.target.value })} placeholder="4,6" /></label>}
@@ -282,6 +323,7 @@ function Web({ info, empresaId, token }) {
                         <label>Es para<select value={form.esEmpresa ? 'si' : 'no'} onChange={(x) => setForm({ ...form, esEmpresa: x.target.value === 'si' })}><option value="no">Casa</option><option value="si">Negocio</option></select></label>
                         <div className="lu-form__go"><button className="lu-btn" type="submit" disabled={!!fase}>Recalcular</button></div>
                       </form>
+                      {res?.factura && !deEjemplo && <Analisis f={res.factura} e={e} leida={!!imagen} />}
                     </>
                   )}
                   {fase && <Escaner fase={fase} />}
@@ -345,20 +387,30 @@ function Web({ info, empresaId, token }) {
                       <h3>Condiciones de «{opcion.tarifa.nombre}»{opcion.tarifa.compania ? ` · ${opcion.tarifa.compania}` : ''}</h3>
                       <dl>
                         <dt>Precio</dt><dd>{opcion.tarifa.modalidad === 'indexada' ? 'Indexado: sigue al mercado y cambia cada mes' : 'Fijo por kWh'}</dd>
-                        {tarifaOp && <><dt>Energía</dt><dd>{dec(tarifaOp.precioEnergia, 4)} €/kWh sin impuestos</dd></>}
-                        {tarifaOp?.suministro === 'luz' && <><dt>Potencia</dt><dd>{dec(tarifaOp.precioPotenciaP1, 4)} / {dec(tarifaOp.precioPotenciaP2, 4)} €/kW día</dd></>}
+                        {tarifaOp && <><dt>Energía</dt><dd>{tarifaOp.energiaP ? `${dec(tarifaOp.precioEnergia, 4)} €/kWh en horas baratas` : `${dec(tarifaOp.precioEnergia, 4)} €/kWh`} sin impuestos{tarifaOp.descuentoPct > 0 ? ` · −${dec(tarifaOp.descuentoPct, 0)} %${tarifaOp.descuentoMeses ? ` los ${tarifaOp.descuentoMeses} primeros meses` : ''}: ${dec(precioAno1(tarifaOp), 3)} €/kWh` : ''}</dd></>}
+                        {tarifaOp?.suministro === 'luz' && <><dt>Potencia</dt><dd>{(tarifaOp.potenciaP?.length > 2 ? tarifaOp.potenciaP : [tarifaOp.precioPotenciaP1, tarifaOp.precioPotenciaP2]).map((x) => dec(x, 4)).join(' / ')} €/kW día</dd></>}
                         <dt>Permanencia</dt><dd>{opcion.tarifa.permanenciaMeses ? `${opcion.tarifa.permanenciaMeses} meses` : 'Sin permanencia'}</dd>
                         <dt>Tu estimación</dt><dd>{eur(enPeriodo(opcion.total))} en {periodo} días, {eur(enPeriodo(opcion.ahorro))} menos que ahora</dd>
                       </dl>
                       <ul className="lu-ok">
-                        <li>Firmas el contrato directamente con {companiaOp}.</li>
+                        <li>Nosotros tramitamos el cambio: tú solo revisas y firmas el contrato de {companiaOp}.</li>
                         <li>Sin cortes: los cables y el contador no se tocan.</li>
                         <li>{empresa.nombre} cobra una comisión de la compañía si contratas. A ti no te cuesta nada.</li>
                       </ul>
+                      <div className="lu-docs">
+                        <h4><Ico n="doc" s={18} /> Lo que vas a necesitar</h4>
+                        <ul>
+                          <li><b>DNI del titular</b> por las dos caras. Te lo pedimos por correo después.</li>
+                          <li className={imagen ? 'hecho' : ''}><b>Factura de luz o gas</b>{imagen ? ': ya la tenemos.' : '. Si no la subiste, te la pedimos.'}</li>
+                          <li><b>Teléfono y correo</b> de contacto (los pones aquí al lado).</li>
+                          <li><b>Cuenta bancaria</b> para domiciliar los recibos. Se la das a {companiaOp} al firmar, nunca en esta web.</li>
+                        </ul>
+                        <p className="lu-note"><b>Si cambias de titular:</b> también el DNI del titular actual, por las dos caras. <b>Si es un alta nueva:</b> el certificado de la instalación eléctrica (boletín).</p>
+                      </div>
                     </div>
                     <form className="lu-card lu-datos" onSubmit={enviarDatos}>
                       <h3>Tus datos para el contrato</h3>
-                      <p className="lu-note">Con esto {companiaOp} prepara tu contrato y te lo manda para firmar. No te pedimos la cuenta bancaria.</p>
+                      <p className="lu-note">Con esto preparamos tu contrato con {companiaOp} y te lo mandamos para firmar. Te escribiremos solo para eso. No te pedimos la cuenta bancaria.</p>
                       <label>Nombre y apellidos (del titular)<input value={d.nombre} onChange={(x) => setD({ ...d, nombre: x.target.value })} autoComplete="name" required /></label>
                       <div className="lu-dos">
                         <label>DNI, NIE o CIF<input value={d.dni} onChange={(x) => setD({ ...d, dni: x.target.value.toUpperCase() })} autoComplete="off" required maxLength={12} /></label>
@@ -386,7 +438,7 @@ function Web({ info, empresaId, token }) {
             <ol className="lu-como">
               <li><span>01</span><b>Subes tu factura</b><p>Una foto o el PDF. La IA saca potencia, consumo e importe, y puedes corregirlos.</p></li>
               <li><span>02</span><b>Ves tu estimación</b><p>Lo que pagas ahora y lo que pagarías con cada tarifa, en el mismo periodo y con impuestos.</p></li>
-              <li><span>03</span><b>Continúas con la compañía</b><p>Si te convence, nos dejas tus datos y la compañía te manda el contrato. Sin cortes.</p></li>
+              <li><span>03</span><b>Si quieres, te cambias</b><p>Solo si te convence nos dejas tus datos y tramitamos el cambio por ti. Si no, no pasa nada: nadie te llamará.</p></li>
             </ol>
           </div>
         </section>
@@ -397,10 +449,10 @@ function Web({ info, empresaId, token }) {
               <div>
                 <span className="lu-sec">03 · Ofertas</span>
 <h2>Tarifas disponibles</h2>
-                <p className="lu-lead">Precios tal cual y lo que costarían al mes en un {pf.t.toLowerCase()}.</p>
+                <p className="lu-lead">Precios tal cual, sin impuestos, y lo que costarían al mes{tarifas.some(es30) ? ' en un negocio de ese tamaño' : ` en un ${pf.t.toLowerCase()}`}.</p>
               </div>
             </div>
-            {info.demo && <p className="lu-demo">Tarifas y compañías de ejemplo, ficticias. No son ofertas reales.</p>}
+            {info.tarifasEjemplo && <p className="lu-demo">Tarifas y compañías de ejemplo, ficticias. No son ofertas reales.</p>}
             <div className="lu-tools">
               <div className="lu-seg lu-seg--sm" role="group" aria-label="Para quién">
                 <button aria-pressed={para === 'particular'} onClick={() => setPara('particular')}>Hogar</button>
@@ -418,22 +470,25 @@ function Web({ info, empresaId, token }) {
             <div className="lu-tars">
               {!visibles.length && <p className="lu-note">{tarifas.length ? 'No hay tarifas con ese filtro.' : 'Estamos preparando las tarifas. Sube tu factura y te hacemos el estudio igualmente.'}</p>}
               {visibles.map((t) => {
-                const pe = impuestos ? conImp(t, t.precioEnergia, 'e') : t.precioEnergia
+                const pe = impuestos ? conImp(t, precioAno1(t), 'e') : precioAno1(t)
                 const abierto = detalle === t.id
                 return (
                   <article key={t.id} className="lu-tar">
-                    <div className="lu-tar__co"><span>{iniciales(t.compania || t.nombre)}</span>{t.compania || 'Tarifa'}{info.demo && <em>Ejemplo</em>}</div>
+                    <div className="lu-tar__co"><span>{iniciales(t.compania || t.nombre)}</span>{t.compania || 'Tarifa'}{info.tarifasEjemplo && <em>Ejemplo</em>}{es30(t) && <em className="lu-tar__peaje">3.0TD · más de 15 kW</em>}</div>
                     <h3>{t.nombre}</h3>
-                    <div className="lu-tar__price"><b>{dec(pe, 3)}</b><small>€/kWh {impuestos ? 'con impuestos' : 'sin impuestos'}</small></div>
-                    {mesDe(t) && <p className="lu-tar__mes">≈ {eur(mesDe(t))} al mes en un {pf.t.toLowerCase()}</p>}
+                    <div className="lu-tar__price"><b>{dec(pe, 3)}</b><small>€/kWh {impuestos ? 'con impuestos' : 'sin impuestos'}{t.descuentoPct > 0 ? ' · primer año' : ''}{t.energiaP ? ' · en horas baratas' : ''}</small></div>
+                    {mesDe(t) && <p className="lu-tar__mes">≈ {eur(mesDe(t))} al mes en un {perfilDe(t).t.toLowerCase()} ({dec(perfilDe(t).kw, 0)} kW)</p>}
                     <ul className="lu-chips">
                       <li>{t.modalidad === 'indexada' ? 'Indexada · varía cada mes' : 'Precio fijo'}</li>
+                      {t.descuentoPct > 0 && <li>−{dec(t.descuentoPct, 0)} % en energía{t.descuentoMeses ? ` ${t.descuentoMeses} meses` : ''}</li>}
                       <li>{t.permanenciaMeses ? `${t.permanenciaMeses} meses de permanencia` : 'Sin permanencia'}</li>
                       {t.notas && <li>{t.notas}</li>}
                     </ul>
                     {abierto && (
                       <dl className="lu-tar__det">
-                        {t.suministro === 'luz'
+                        {t.suministro === 'luz' && t.potenciaP?.length > 2
+                          ? <>{t.potenciaP.map((x, i) => <React.Fragment key={i}><dt>Potencia P{i + 1}</dt><dd>{dec(impuestos ? conImp(t, x) : x, 4)} €/kW día</dd></React.Fragment>)}<dt>Energía sin descuento</dt><dd>{t.energiaP ? t.energiaP.map((x) => dec(x, 3)).join(' · ') : dec(t.precioEnergia, 4)} €/kWh</dd></>
+                          : t.suministro === 'luz'
                           ? <><dt>Potencia P1</dt><dd>{dec(impuestos ? conImp(t, t.precioPotenciaP1) : t.precioPotenciaP1, 4)} €/kW día</dd><dt>Potencia P2</dt><dd>{dec(impuestos ? conImp(t, t.precioPotenciaP2) : t.precioPotenciaP2, 4)} €/kW día</dd></>
                           : <><dt>Término fijo</dt><dd>{dec(impuestos ? conImp(t, t.fijoDia) : t.fijoDia, 3)} €/día</dd></>}
                         <dt>Para</dt><dd>{t.para === 'empresa' ? 'Negocios' : t.para === 'particular' ? 'Hogares' : 'Hogares y negocios'}</dd>
@@ -447,7 +502,7 @@ function Web({ info, empresaId, token }) {
                 )
               })}
             </div>
-            <p className="lu-note">El coste al mes incluye impuesto eléctrico, IVA del 21 % y alquiler del contador, con {pf.kwh.toLocaleString('es-ES')} kWh al año y {dec(pf.kw, 2)} kW.</p>
+            <p className="lu-note">El coste al mes incluye impuesto eléctrico, IVA del 21 % y alquiler del contador{tarifas.some(es30) ? `, con ${PERFILES_30[pf.id].kwh.toLocaleString('es-ES')} kWh al año y ${PERFILES_30[pf.id].kw} kW en las tarifas 3.0TD, y el descuento del primer año` : `, con ${pf.kwh.toLocaleString('es-ES')} kWh al año y ${dec(pf.kw, 2)} kW`}.</p>
           </div>
         </section>
 
@@ -467,7 +522,7 @@ function Web({ info, empresaId, token }) {
             <div>
               <span className="lu-sec">05 · Ayuda</span>
 <h2>¿Prefieres que te ayudemos?</h2>
-              <p className="lu-lead">Déjanos tu teléfono y te llamamos o te escribimos a la hora que elijas. Solo te contactamos porque tú nos lo pides.</p>
+              <p className="lu-lead">Solo si tú lo pides: déjanos tu teléfono y te llamamos o te escribimos a la hora que elijas. Si no nos lo pides, nadie te llamará.</p>
               {waUrl && <a className="lu-btn lu-btn--line" href={waUrl} target="_blank" rel="noreferrer noopener" style={{ marginTop: 18 }}><Ico n="chat" s={18} /> Escribir por WhatsApp</a>}
             </div>
             {envioC.estado === 'ok' ? (
@@ -540,9 +595,9 @@ function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, 
   )
   if (!e?.ok) return (
     <div>
-      <h3>No podemos calcularlo todavía</h3>
-      <p className="lu-p">{(e?.motivo || 'Faltan datos de la factura.').replace(/\s*Añádelas en «Tarifas»\.?/, ' Escríbenos y lo miramos contigo.')}</p>
-      <p className="lu-note">Revisa los datos de la izquierda: con la potencia, los días, el consumo y el total ya podemos compararla.</p>
+      <h3>{/^No hay tarifas/.test(e?.motivo || '') ? 'Todavía no tenemos oferta para ti' : 'No podemos calcularlo todavía'}</h3>
+      <p className="lu-p">{/^No hay tarifas/.test(e?.motivo || '') ? `Ahora mismo no tenemos una oferta para tu tipo de suministro${/3\.0/.test(e.motivo) ? ' (3.0TD, más de 15 kW)' : ' (hogares y negocios de hasta 15 kW)'}. Estamos sumando tarifas: vuelve a mirarlo pronto. Mientras, quédate como estás.` : (e?.motivo || 'Faltan datos de la factura.')}</p>
+      {!/^No hay tarifas/.test(e?.motivo || '') && <p className="lu-note">Revisa los datos de la izquierda: con la potencia, los días, el consumo y el total ya podemos compararla.</p>}
       <button className="lu-btn lu-btn--line" onClick={ayuda} style={{ marginTop: 14 }}>Prefiero que me ayudéis</button>
     </div>
   )
@@ -575,10 +630,10 @@ function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, 
         {e.opciones.map((o) => (
           <Barra key={o.tarifa.id} best={o.tarifa.id === opcion.tarifa.id && o.ahorro > 0} t={`${o.tarifa.nombre}${o.tarifa.compania ? ` · ${o.tarifa.compania}` : ''}`} v={enPeriodo(o.total)} max={enPeriodo(maximo)}
             onClick={o.ahorro > 0 ? () => elegir(o.tarifa.id) : undefined}
-            s={`${o.tarifa.modalidad === 'indexada' ? 'Indexada' : 'Fijo'}${o.tarifa.porTramos ? ' · 3 precios (punta, llano, valle)' : ''} · ${o.tarifa.permanenciaMeses ? `${o.tarifa.permanenciaMeses} m de permanencia` : 'sin permanencia'} · ${o.ahorro >= 0 ? `${eur(enPeriodo(o.ahorro))} menos` : `${eur(enPeriodo(-o.ahorro))} más`}`} />
+            s={`${o.tarifa.modalidad === 'indexada' ? 'Indexada' : 'Fijo'}${o.tarifa.porTramos ? (familiaAcceso(o.tarifa.acceso) === '3.0' ? ' · precio según la hora' : ' · 3 precios (punta, llano, valle)') : ''} · ${o.tarifa.permanenciaMeses ? `${o.tarifa.permanenciaMeses} m de permanencia` : 'sin permanencia'} · ${o.ahorro >= 0 ? `${eur(enPeriodo(o.ahorro))} menos` : `${eur(enPeriodo(-o.ahorro))} más`}`} />
         ))}
       </div>
-      {e.mejorTramos && e.reparto !== 'factura' && !deEjemplo && (
+      {e.mejorTramos && familiaAcceso(e.mejorTramos.tarifa.acceso) !== '3.0' && e.reparto !== 'factura' && !deEjemplo && (
         <div className="lu-note" style={{ marginTop: 14 }}>
           <p style={{ margin: '0 0 8px' }}><b>{e.reparto === 'habitos' ? `Calculado para: ${e.habito?.nombre?.toLowerCase()}.` : '¿Cuándo gastáis más luz?'}</b> {e.reparto === 'habitos' ? '¿No es así? Elige otra opción.' : 'Tu factura no trae el consumo por horas. Las tarifas con 3 precios salen más baratas si gastas de noche o en fin de semana: dinos cómo es tu casa y lo afinamos.'}</p>
           <div className="lu-seg lu-seg--sm" role="group" aria-label="Cuándo gastáis más luz" style={{ flexWrap: 'wrap' }}>
@@ -591,6 +646,42 @@ function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, 
         ? <><button className="lu-btn" disabled style={{ marginTop: 18 }}>Sube tu factura para continuar</button><p className="lu-note">Esto es un ejemplo: con él no se puede contratar. <button className="lu-link" onClick={subir}>Subir mi factura</button></p></>
         : <button className="lu-btn lu-btn--xl" style={{ marginTop: 18 }} onClick={continuar}>Ver condiciones y continuar <Ico n="arrow" s={18} /></button>)}
       <p className="lu-note">Estimación con los datos de tu factura, impuestos y contador incluidos. Toca otra tarifa para ver sus condiciones.</p>
+    </div>
+  )
+}
+
+/* Análisis completo de la factura: todo lo que se ha leído (o puesto a mano), ordenado y explicado. */
+const TRAMOS3 = ['Punta', 'Llano', 'Valle']
+function Analisis({ f, e, leida }) {
+  const luz = f.suministro === 'luz'
+  const tramos = (xs, unidad, d) => xs.map((x, i) => `${xs.length === 3 ? TRAMOS3[i] : `P${i + 1}`} ${x == null ? '—' : dec(x, d)}${unidad}`).join(' · ')
+  const peaje = f.tarifaAcceso || (luz && f.potenciaKw ? (f.potenciaKw > 15 ? '3.0TD (por la potencia)' : '2.0TD (por la potencia)') : '')
+  const potencias = f.potenciaP?.length ? f.potenciaP : [f.potenciaKw, f.potenciaKw2].filter((x) => x != null)
+  const medio = f.importeTotal && f.consumoKwh ? f.importeTotal / f.consumoKwh : null
+  const filas = [
+    ['Compañía', f.comercializadora],
+    ['Suministro', luz ? 'Luz' : 'Gas'],
+    ['Tarifa de acceso', peaje],
+    ['Tipo de precio', f.modalidad === 'indexada' ? 'Indexado (cambia cada mes)' : f.modalidad === 'fija' ? 'Fijo' : ''],
+    ['Periodo', f.diasFacturados && `${f.diasFacturados} días`],
+    luz && ['Potencia contratada', potencias.length > 1 && new Set(potencias).size > 1 ? tramos(potencias, ' kW', 2) : potencias[0] != null && `${dec(potencias[0], 2)} kW`],
+    ['Consumo', f.consumoKwh != null && `${dec(f.consumoKwh, 0)} kWh`],
+    luz && f.consumoP?.length > 1 && ['Consumo por tramos', tramos(f.consumoP, ' kWh', 0)],
+    ['Precio de la energía', f.precioEnergiaP?.length > 1 ? tramos(f.precioEnergiaP, ' €', 4) + ' /kWh' : f.precioEnergia != null && `${dec(f.precioEnergia, 4)} €/kWh`],
+    luz && ['Precio de la potencia', f.precioPotenciaP1 != null && `P1 ${dec(f.precioPotenciaP1, 4)} · P2 ${dec(f.precioPotenciaP2, 4)} €/kW día`],
+    ['Total de la factura', f.importeTotal != null && `${dec(f.importeTotal, 2)} €`],
+    ['Te sale el kWh a', medio && `${dec(medio, 3)} € con todo incluido`],
+    ['Consumo al año', e?.kwh && `${dec(e.kwh, 0)} kWh${f.consumoAnualKwh ? ' (según tu factura)' : ' (estimado con este periodo)'}`],
+    f.descuentoImporte > 0 && ['Descuento de oferta', `${dec(f.descuentoImporte, 2)} €${f.finDescuento ? ` hasta el ${new Date(f.finDescuento).toLocaleDateString('es-ES')}` : ''}`],
+    f.bonoSocial && ['Bono social', 'Sí'],
+  ].filter((x) => x && x[1])
+  if (filas.length < 3) return null
+  return (
+    <div className="lu-analisis">
+      <h3>Análisis de tu factura</h3>
+      <p className="lu-note">{leida ? 'Lo que ha leído la IA en tu factura.' : 'Con los datos que has puesto.'} Con esto se hace el cálculo.</p>
+      <dl>{filas.map(([k, v]) => <React.Fragment key={k}><dt>{k}</dt><dd>{v}</dd></React.Fragment>)}</dl>
+      {luz && f.consumoP?.length > 1 && <p className="lu-note">Con tu reparto real por tramos comparamos también las tarifas que cobran distinto según la hora.</p>}
     </div>
   )
 }
