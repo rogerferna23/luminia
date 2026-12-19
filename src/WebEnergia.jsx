@@ -30,7 +30,7 @@ const PERFILES = {
   particular: [
     { id: 'p', t: 'Piso pequeño', s: '1 o 2 personas', kwh: 1800, kw: 3.45, gas: 3000 },
     { id: 'm', t: 'Piso familiar', s: '3 o 4 personas', kwh: 3000, kw: 4.6, gas: 5000 },
-    { id: 'g', t: 'Casa grande', s: '5 o más, o calefacción eléctrica', kwh: 5500, kw: 5.75, gas: 9000 },
+    { id: 'g', t: 'Casa grande', s: 'Aerotermia, piscina o coche eléctrico', kwh: 8000, kw: 11.5, gas: 9000 },
   ],
   empresa: [
     { id: 'p', t: 'Oficina o tienda', s: 'Local pequeño', kwh: 8000, kw: 10.39, gas: 8000 },
@@ -44,8 +44,10 @@ const PERFILES_30 = {
   empresa: { p: { t: 'Local o comercio', s: 'Tienda u oficina grande', kwh: 30000, kw: 20 }, m: { t: 'Bar o restaurante', s: 'Cocina y cámaras', kwh: 60000, kw: 30 }, g: { t: 'Taller o nave', s: 'Maquinaria', kwh: 120000, kw: 50 } },
 }
 const es30 = (t) => (familiaAcceso(t.acceso) || (t.potenciaP?.length > 2 || t.energiaP?.length > 3 ? '3.0' : '2.0')) === '3.0'
-/** Dónde sale en la lista: más de 10 kW o 3.0TD → Negocio; hasta 10 kW → Hogar; si no dice nada, en los dos. */
-const vistaDe = (t) => (t.suministro !== 'luz' ? '' : es30(t) || t.potenciaMin >= 10 ? 'empresa' : t.potenciaMax != null && t.potenciaMax <= 10 ? 'particular' : '')
+/** Dónde sale en la lista: 2.0TD (hasta 15 kW, lo que puede tener una casa) en Hogar; 3.0TD en Negocio. */
+const vistaDe = (t) => (t.suministro !== 'luz' ? '' : es30(t) ? 'empresa' : 'particular')
+/** Tramo de potencia de la tarifa, para la etiqueta de la tarjeta. */
+const tramoDe = (t) => (es30(t) ? '3.0TD · más de 15 kW' : t.potenciaMin != null ? `2.0TD · de ${t.potenciaMin} a ${t.potenciaMax ?? 15} kW` : t.potenciaMax != null ? `2.0TD · hasta ${t.potenciaMax} kW` : '')
 /** Precio de la energía del primer año, con el descuento de la tarifa (si dura al menos un año o siempre). */
 const precioAno1 = (t) => (t.precioEnergia == null ? null : t.descuentoPct > 0 && (!t.descuentoMeses || t.descuentoMeses >= 12) ? t.precioEnergia * (1 - t.descuentoPct / 100) : t.precioEnergia)
 
@@ -136,11 +138,12 @@ function Web({ info, empresaId, token }) {
   const elegirArchivo = () => archivo.current?.click()
 
   // Si todas las tarifas de luz son 3.0TD, los ejemplos son de más de 15 kW (de hogar o de negocio, según lo elegido).
-  const solo30 = tarifas.some((t) => t.suministro === 'luz') && tarifas.filter((t) => t.suministro === 'luz').every(es30)
+  const luzVista = tarifas.filter((t) => t.suministro === 'luz' && (t.para === 'todos' || t.para === para) && vistaDe(t) === para)
+  const solo30 = luzVista.length > 0 && luzVista.every(es30)
   const perfiles = solo30 ? PERFILES[para].map((p) => ({ ...p, ...PERFILES_30[para][p.id] })) : PERFILES[para]
   const pf = perfiles.find((p) => p.id === perfil) || perfiles[1]
   const haySum = (s) => tarifas.some((t) => t.suministro === s)
-  const perfilDe = (t) => (t.suministro === 'luz' && es30(t) ? PERFILES_30[para][pf.id] : pf)
+  const perfilDe = (t) => (t.suministro === 'luz' && es30(t) && !solo30 ? PERFILES_30[para][pf.id] : pf)
   const mesDe = (t) => {
     const q = perfilDe(t)
     // Fuera del tramo de la tarifa (consumo de gas, potencia) no tiene sentido dar un precio para este ejemplo.
@@ -485,7 +488,7 @@ function Web({ info, empresaId, token }) {
                 const abierto = detalle === t.id
                 return (
                   <article key={t.id} className="lu-tar">
-                    <div className="lu-tar__co"><span>{iniciales(t.compania || t.nombre)}</span>{t.compania || 'Tarifa'}{info.tarifasEjemplo && <em>Ejemplo</em>}{es30(t) && <em className="lu-tar__peaje">3.0TD · más de 15 kW</em>}</div>
+                    <div className="lu-tar__co"><span>{iniciales(t.compania || t.nombre)}</span>{t.compania || 'Tarifa'}{info.tarifasEjemplo && <em>Ejemplo</em>}{t.suministro === 'luz' && tramoDe(t) && <em className="lu-tar__peaje">{tramoDe(t)}</em>}</div>
                     <h3>{t.nombre}</h3>
                     <div className="lu-tar__price"><b>{dec(pe, 3)}</b><small>€/kWh {impuestos ? 'con impuestos' : 'sin impuestos'}{t.descuentoPct > 0 ? ' · primer año' : ''}{t.energiaP ? ' · en horas baratas' : ''}</small></div>
                     {mesDe(t) && <p className="lu-tar__mes">≈ {eur(mesDe(t))} al mes en un {perfilDe(t).t.toLowerCase()} ({t.suministro === 'gas' ? `${perfilDe(t).gas.toLocaleString('es-ES')} kWh de gas al año` : `${dec(perfilDe(t).kw, perfilDe(t).kw % 1 ? 1 : 0)} kW`})</p>}
@@ -590,6 +593,15 @@ function Web({ info, empresaId, token }) {
   )
 }
 
+/* Qué tarifas le tocan por su potencia contratada (la de la factura, o la que ha puesto). */
+function PotenciaNota({ f, form }) {
+  const kws = f?.potenciaP?.length ? f.potenciaP : null
+  const kw = (kws ? Math.max(...kws) : null) ?? f?.potenciaKw ?? num(form?.potenciaKw)
+  if (!kw || (f?.suministro || form?.suministro) === 'gas') return null
+  const tipo = /3\.0/.test(f?.tarifaAcceso || '') || kw > 15 ? '3.0TD, la de los negocios con más de 15 kW' : kw > 10 ? '2.0TD, en el tramo de 10 a 15 kW' : '2.0TD, en el tramo de hasta 10 kW'
+  return <p className="lu-note">Tienes <b>{dec(kw, kw % 1 ? 2 : 0)} kW</b> contratados: te comparamos con las tarifas {tipo}.</p>
+}
+
 /* Resultado de la revisión: los cuatro casos (ahorro, ya pagas bien, faltan datos, sin oferta). */
 // Si el servidor no manda los hábitos (versión anterior), los mismos que en server/energia.js → HABITOS.
 const HABITOS_WEB = [
@@ -618,6 +630,7 @@ function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, 
         <h3>{deEjemplo ? 'Resultado del ejemplo' : 'Tu estimación'}</h3>
         {deEjemplo && <span className="lu-tag lu-tag--warn">Ejemplo ficticio</span>}
       </div>
+      {!deEjemplo && <PotenciaNota f={res?.factura} form={form} />}
       {ahorra ? (
         <>
           <div className="lu-save"><span>−{eur(enPeriodo(opcion.ahorro))}</span><small>en {periodo} días</small></div>
