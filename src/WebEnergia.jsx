@@ -268,7 +268,7 @@ function Web({ info, empresaId, token }) {
             <p className="lu-hero__priv"><Ico n="lock" s={15} />Tu factura solo se usa para calcular. No guardamos nada si no nos lo pides. <button onClick={() => ir('lu-privacidad')}>Cómo tratamos tus datos</button></p>
           </div>
           <div className="lu-hero__vis">
-            <RobotVivo activo={fase === 'leyendo'} festejo={deEjemplo ? null : res} />
+            <Saludo leyendo={fase === 'leyendo'} festejo={deEjemplo ? null : res} subir={() => { ir('lu-revisar'); setTimeout(elegirArchivo, 450) }} />
             <Muestra res={res} e={e} opcion={opcion} periodo={periodo} deEjemplo={deEjemplo} />
           </div>
         </div>
@@ -783,7 +783,7 @@ class Barrera extends React.Component {
   static getDerivedStateFromError() { return { roto: true } }
   render() { return this.state.roto ? null : this.props.children }
 }
-function RobotVivo({ activo, festejo, gesto, mini }) {
+function RobotVivo({ activo, festejo, gesto, mini, saluda }) {
   const [listo, setListo] = useState(false)
   const [falla, setFalla] = useState(false)
   return (
@@ -792,7 +792,7 @@ function RobotVivo({ activo, festejo, gesto, mini }) {
       {!falla && (
         <Barrera>
           <React.Suspense fallback={null}>
-            <Robot3D activo={activo} festejo={festejo} gesto={gesto} onListo={() => setListo(true)} onFalla={() => setFalla(true)} />
+            <Robot3D activo={activo} festejo={festejo} gesto={gesto} saluda={saluda} onListo={() => setListo(true)} onFalla={() => setFalla(true)} />
           </React.Suspense>
         </Barrera>
       )}
@@ -800,30 +800,97 @@ function RobotVivo({ activo, festejo, gesto, mini }) {
   )
 }
 
+/* Voz de Pulso (Cartesia). Las frases fijas son mp3 de /voz; la del resultado se pide a /api/voz (api/voz.js).
+   Si no hay audio (sin clave, sin red), se usa la voz del navegador, salvo en los intentos «silenciosos». */
+function useVoz() {
+  const [voz, setVoz] = useState(false)
+  const actual = useRef(null)
+  const turno = useRef(0)
+  const callar = () => {
+    turno.current++
+    const a = actual.current
+    if (a) { a.audio.pause(); if (a.url) URL.revokeObjectURL(a.url); actual.current = null }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    setVoz(false)
+  }
+  const decir = async ({ texto, archivo, silencioso }) => {
+    callar()
+    const mio = turno.current
+    if (!silencioso) setVoz(true)
+    try {
+      let src = archivo, url = ''
+      if (!src) {
+        const r = await fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) })
+        if (!r.ok || !/^audio\//.test(r.headers.get('content-type') || '')) throw new Error('sin audio')
+        url = src = URL.createObjectURL(await r.blob())
+      }
+      if (mio !== turno.current) { if (url) URL.revokeObjectURL(url); return }
+      const audio = new Audio(src)
+      actual.current = { audio, url }
+      audio.onended = () => { if (actual.current?.audio === audio) callar() }
+      await audio.play()
+      if (mio === turno.current) setVoz(true)
+    } catch {
+      if (mio !== turno.current) return
+      actual.current = null
+      if (silencioso || !('speechSynthesis' in window)) return setVoz(false)
+      const u = new SpeechSynthesisUtterance(texto.replace(/[«»]/g, ''))
+      const voces = window.speechSynthesis.getVoices()
+      u.lang = 'es-ES'; u.rate = 1.05
+      u.voice = voces.find((v) => v.lang === 'es-ES') || voces.find((v) => v.lang.startsWith('es')) || null
+      u.onend = u.onerror = () => { if (mio === turno.current) setVoz(false) }
+      window.speechSynthesis.speak(u); setVoz(true)
+    }
+  }
+  useEffect(() => callar, [])
+  return { voz, decir, callar }
+}
+const BotonVoz = ({ voz, onClick }) => <button type="button" className="lu-bot__voz" onClick={onClick} aria-pressed={voz}><Ico n="chat" s={15} /> {voz ? 'Parar' : 'Escuchar'}</button>
+
+/* Bienvenida de la portada: Pulso saluda con el brazo y, en un bocadillo que se escribe solo, invita a subir la factura. */
+const SALUDO = '¡Hola! ¿Quieres ahorrar en tu factura? Veámosla juntos.'
+function Saludo({ leyendo, festejo, subir }) {
+  const quieto = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const [n, setN] = useState(quieto ? SALUDO.length : 0)
+  const { voz, decir, callar } = useVoz()
+  const saludar = (silencioso) => decir({ texto: SALUDO, archivo: '/voz/saludo.mp3', silencioso })
+  useEffect(() => {
+    if (quieto) return
+    let id
+    // Intenta decir el saludo al aparecer; casi todos los navegadores lo impiden hasta que el visitante toca algo.
+    const espera = setTimeout(() => { saludar(true); id = setInterval(() => setN((x) => { if (x >= SALUDO.length) { clearInterval(id); return x } return x + 1 }), 32) }, 1300)
+    return () => { clearTimeout(espera); clearInterval(id) }
+  }, [])
+  const escrito = n >= SALUDO.length
+  return (
+    <div className="lu-saludo">
+      <div className={`lu-bot__globo lu-saludo__globo${n ? ' on' : ''}`}>
+        <p aria-hidden="true">{SALUDO.slice(0, n)}{!escrito && <i className="lu-bot__cursor" />}</p>
+        <span className="lu-sr">{SALUDO}</span>
+        <div className="lu-saludo__acc">
+          <button type="button" className="lu-btn lu-saludo__btn" onClick={() => { callar(); subir() }}>Subir mi factura <Ico n="arrow" s={16} /></button>
+          <BotonVoz voz={voz} onClick={() => (voz ? callar() : saludar(false))} />
+        </div>
+      </div>
+      <RobotVivo saluda activo={leyendo || voz || (n > 0 && !escrito)} festejo={festejo} />
+    </div>
+  )
+}
+
 /* Pulso da el resultado: el robot 3D en pequeño junto a un bocadillo que se escribe solo mientras él habla.
    Al terminar celebra (si hay ahorro) o manda un corazón (si la tarifa actual ya es la mejor).
-   «Escuchar» lo dice en voz alta con la voz del navegador; nunca suena sin que el visitante lo pida. */
+   «Escuchar» lo dice en voz alta con la voz de Pulso (useVoz); nunca suena sin que el visitante lo pida. */
 function Presentador({ texto, tono }) {
   const quieto = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const [n, setN] = useState(quieto ? texto.length : 0)
-  const [voz, setVoz] = useState(false)
-  const conVoz = 'speechSynthesis' in window
-  const callar = () => { if (conVoz) window.speechSynthesis.cancel(); setVoz(false) }
+  const { voz, decir, callar } = useVoz()
   useEffect(() => {
     if (quieto) { setN(texto.length); return callar }
     setN(0)
     const id = setInterval(() => setN((x) => { if (x >= texto.length) { clearInterval(id); return x } return x + 1 }), 26)
     return () => { clearInterval(id); callar() }
   }, [texto])
-  const escuchar = () => {
-    if (voz) return callar()
-    const u = new SpeechSynthesisUtterance(texto.replace(/[«»]/g, ''))
-    const voces = window.speechSynthesis.getVoices()
-    u.lang = 'es-ES'; u.rate = 1.05
-    u.voice = voces.find((v) => v.lang === 'es-ES') || voces.find((v) => v.lang.startsWith('es')) || null
-    u.onend = u.onerror = () => setVoz(false)
-    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); setVoz(true)
-  }
+  const escuchar = () => (voz ? callar() : decir({ texto, archivo: tono === 'igual' ? '/voz/igual.mp3' : '' }))
   const escrito = n >= texto.length
   return (
     <div className="lu-bot">
@@ -832,7 +899,7 @@ function Presentador({ texto, tono }) {
         <span className="lu-bot__quien">Pulso, tu asistente</span>
         <p aria-hidden="true">{texto.slice(0, n)}{!escrito && <i className="lu-bot__cursor" />}</p>
         <span className="lu-sr" role="status">{texto}</span>
-        {conVoz && <button type="button" className="lu-bot__voz" onClick={escuchar} aria-pressed={voz}><Ico n="chat" s={15} /> {voz ? 'Parar' : 'Escuchar'}</button>}
+        <BotonVoz voz={voz} onClick={escuchar} />
       </div>
     </div>
   )

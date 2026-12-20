@@ -8,10 +8,11 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
    - activo: habla mientras la IA lee la factura.
    - festejo: cada vez que cambia a un valor nuevo (llega un resultado), hace una vez el gesto indicado
      (celebrate por defecto, o solidarity para el corazón).
+   - saluda: al aparecer levanta el brazo una vez, a modo de saludo.
    - Al hacer clic sobre él también celebra; la cabeza sigue al puntero.
    Se carga aparte (React.lazy) para no retrasar la portada; si WebGL o el modelo fallan, avisa con onFalla
    y la web sigue con el robot dibujado. Se para fuera de pantalla y respeta «reducir movimiento». */
-export default function Robot3D({ activo, festejo, gesto = 'celebrate', onListo, onFalla }) {
+export default function Robot3D({ activo, festejo, gesto = 'celebrate', saluda, onListo, onFalla }) {
   const lienzo = useRef(null)
   const ctl = useRef(null)
 
@@ -65,14 +66,15 @@ export default function Robot3D({ activo, festejo, gesto = 'celebrate', onListo,
     }
     const tic = () => {
       // Con «reducir movimiento» solo se anima lo que el visitante provoca (hablar al leer, celebrar).
-      if (!vivo || !visible || document.hidden || (quieto && actual === 'idle')) { bucle = false; pintar(); return }
+      if (!vivo) return   // ya desmontado: el contexto WebGL no existe
+      if (!visible || document.hidden || (quieto && actual === 'idle')) { bucle = false; pintar(); return }
       pintar(); requestAnimationFrame(tic)
     }
     const arrancar = () => { if (!bucle && vivo) { bucle = true; reloj.getDelta(); requestAnimationFrame(tic) } }
 
     const medir = () => {
       const w = canvas.clientWidth, h = canvas.clientHeight
-      if (w && h) { renderer.setSize(w, h, false); pintar() }
+      if (vivo && w && h) { renderer.setSize(w, h, false); pintar() }
     }
     const ro = new ResizeObserver(medir); ro.observe(canvas)
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) arrancar() }); io.observe(canvas)
@@ -110,7 +112,7 @@ export default function Robot3D({ activo, festejo, gesto = 'celebrate', onListo,
       for (const unaVez of ['celebrate', 'solidarity']) { acciones[unaVez].setLoop(THREE.LoopOnce); acciones[unaVez].clampWhenFinished = true }
       mixer.addEventListener('finished', () => poner(ctl.current.activo ? 'talk' : 'idle'))
       acciones.idle.play()
-      if (ctl.current.activo) poner('talk')
+      if (saluda && !quieto) poner('celebrate'); else if (ctl.current.activo) poner('talk')
       medir(); arrancar(); onListo?.()
     }, undefined, () => { if (vivo) onFalla?.() })
 
