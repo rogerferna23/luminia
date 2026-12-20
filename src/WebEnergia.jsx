@@ -3,6 +3,8 @@ import { facturaComoImagen, webTarifasApi } from './api.js'
 import { costeAnual as costeTarifa, familiaAcceso } from './comparador.js'
 import './web-energia.css'
 
+const Robot3D = React.lazy(() => import('./Robot3D.jsx'))
+
 /* HispanIA · web de luz y gas (modo oscuro, azul eléctrico).
    Recorrido en tres pasos: 1) sube tu factura, 2) mira tu estimación, 3) continúa con la compañía
    dejando nombre, DNI y dirección (la compañía te manda el contrato; el IBAN nunca pasa por aquí).
@@ -266,7 +268,7 @@ function Web({ info, empresaId, token }) {
             <p className="lu-hero__priv"><Ico n="lock" s={15} />Tu factura solo se usa para calcular. No guardamos nada si no nos lo pides. <button onClick={() => ir('lu-privacidad')}>Cómo tratamos tus datos</button></p>
           </div>
           <div className="lu-hero__vis">
-            <Robot activo={fase === 'leyendo'} />
+            <RobotVivo activo={fase === 'leyendo'} festejo={deEjemplo ? null : res} />
             <Muestra res={res} e={e} opcion={opcion} periodo={periodo} deEjemplo={deEjemplo} />
           </div>
         </div>
@@ -631,6 +633,9 @@ function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, 
         {deEjemplo && <span className="lu-tag lu-tag--warn">Ejemplo ficticio</span>}
       </div>
       {!deEjemplo && <PotenciaNota f={res?.factura} form={form} />}
+      <Presentador tono={ahorra ? 'ahorra' : 'igual'} texto={ahorra
+        ? `${deEjemplo ? 'Mira este ejemplo: con' : '¡Buenas noticias! Con'} «${opcion.tarifa.nombre}»${opcion.tarifa.compania ? ` de ${opcion.tarifa.compania}` : ''} pagarías ${eur(enPeriodo(opcion.ahorro))} menos en ${periodo} días.${anualOk ? ` Son unos ${eur(opcion.ahorro)} al año.` : ''}`
+        : 'He comparado todas las tarifas y la tuya ya sale mejor. Mi consejo: quédate como estás.'} />
       {ahorra ? (
         <>
           <div className="lu-save"><span>−{eur(enPeriodo(opcion.ahorro))}</span><small>en {periodo} días</small></div>
@@ -771,11 +776,73 @@ function Bandera({ w = 22 }) {
   )
 }
 
+/* Pulso en la portada: la casa de neón del dibujo y, encima, el robot en 3D (Robot3D.jsx, cargado aparte).
+   Mientras el 3D llega, o si el navegador no puede con él, se ve el robot dibujado completo. */
+class Barrera extends React.Component {
+  state = { roto: false }
+  static getDerivedStateFromError() { return { roto: true } }
+  render() { return this.state.roto ? null : this.props.children }
+}
+function RobotVivo({ activo, festejo, gesto, mini }) {
+  const [listo, setListo] = useState(false)
+  const [falla, setFalla] = useState(false)
+  return (
+    <div className={`lu-robot3d${mini ? ' lu-robot3d--mini' : ''}`}>
+      <Robot activo={activo} soloCasa={listo && !falla} />
+      {!falla && (
+        <Barrera>
+          <React.Suspense fallback={null}>
+            <Robot3D activo={activo} festejo={festejo} gesto={gesto} onListo={() => setListo(true)} onFalla={() => setFalla(true)} />
+          </React.Suspense>
+        </Barrera>
+      )}
+    </div>
+  )
+}
+
+/* Pulso da el resultado: el robot 3D en pequeño junto a un bocadillo que se escribe solo mientras él habla.
+   Al terminar celebra (si hay ahorro) o manda un corazón (si la tarifa actual ya es la mejor).
+   «Escuchar» lo dice en voz alta con la voz del navegador; nunca suena sin que el visitante lo pida. */
+function Presentador({ texto, tono }) {
+  const quieto = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
+  const [n, setN] = useState(quieto ? texto.length : 0)
+  const [voz, setVoz] = useState(false)
+  const conVoz = 'speechSynthesis' in window
+  const callar = () => { if (conVoz) window.speechSynthesis.cancel(); setVoz(false) }
+  useEffect(() => {
+    if (quieto) { setN(texto.length); return callar }
+    setN(0)
+    const id = setInterval(() => setN((x) => { if (x >= texto.length) { clearInterval(id); return x } return x + 1 }), 26)
+    return () => { clearInterval(id); callar() }
+  }, [texto])
+  const escuchar = () => {
+    if (voz) return callar()
+    const u = new SpeechSynthesisUtterance(texto.replace(/[«»]/g, ''))
+    const voces = window.speechSynthesis.getVoices()
+    u.lang = 'es-ES'; u.rate = 1.05
+    u.voice = voces.find((v) => v.lang === 'es-ES') || voces.find((v) => v.lang.startsWith('es')) || null
+    u.onend = u.onerror = () => setVoz(false)
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); setVoz(true)
+  }
+  const escrito = n >= texto.length
+  return (
+    <div className="lu-bot">
+      <RobotVivo mini activo={!escrito || voz} festejo={escrito && !voz ? texto : null} gesto={tono === 'ahorra' ? 'celebrate' : 'solidarity'} />
+      <div className="lu-bot__globo">
+        <span className="lu-bot__quien">Pulso, tu asistente</span>
+        <p aria-hidden="true">{texto.slice(0, n)}{!escrito && <i className="lu-bot__cursor" />}</p>
+        <span className="lu-sr" role="status">{texto}</span>
+        {conVoz && <button type="button" className="lu-bot__voz" onClick={escuchar} aria-pressed={voz}><Ico n="chat" s={15} /> {voz ? 'Parar' : 'Escuchar'}</button>}
+      </div>
+    </div>
+  )
+}
+
 /* Pulso, el robot de HispanIA: blanco, con cascos azules, la bandera en el brazo y tu factura en las manos,
    dentro de una casa de neón. Sonríe; mientras lee la factura, parpadea y las barras suben. */
-function Robot({ activo }) {
+function Robot({ activo, soloCasa }) {
   return (
-    <svg className={`lu-robot${activo ? ' activo' : ''}`} viewBox="0 0 320 330" role="img" aria-label="Pulso, el robot de HispanIA, con una factura en las manos">
+    <svg className={`lu-robot${activo ? ' activo' : ''}${soloCasa ? ' solo-casa' : ''}`} viewBox="0 0 320 330" role="img" aria-label="Pulso, el robot de HispanIA, con una factura en las manos">
       <defs>
         <linearGradient id="rbBlanco" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stopColor="#FFFFFF" /><stop offset=".6" stopColor="#EEF3FC" /><stop offset="1" stopColor="#CFDBF0" /></linearGradient>
         <linearGradient id="rbVisor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#1B2648" /><stop offset="1" stopColor="#0A1026" /></linearGradient>

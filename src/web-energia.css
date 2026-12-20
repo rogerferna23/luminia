@@ -112,6 +112,24 @@
 .lu-hero__priv button { color: var(--sky); text-decoration: underline; text-underline-offset: 3px; font-weight: 700; padding: 0; }
 .lu-hero__vis { position: relative; display: grid; justify-items: center; }
 .lu-robot { position: relative; width: min(460px, 100%); height: auto; overflow: visible; filter: drop-shadow(0 20px 50px rgba(53,106,255,.3)); }
+.lu-robot3d { position: relative; width: min(460px, 100%); }
+.lu-robot3d .lu-robot { display: block; width: 100%; }
+.lu-robot3d__lienzo { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+.lu-robot.solo-casa .lu-robot__cuerpo, .lu-robot.solo-casa .lu-robot__factura, .lu-robot.solo-casa > circle { visibility: hidden; }
+.lu-robot3d.lu-robot3d--mini { width: 132px; flex: none; }
+.lu-robot3d--mini .lu-robot { filter: none; }
+.lu-robot3d--mini .lu-robot.solo-casa { visibility: hidden; }
+.lu-bot { display: flex; align-items: center; gap: 6px; margin: 14px 0 4px; }
+.lu-bot__globo { position: relative; flex: 1; min-width: 0; padding: 14px 16px; border-radius: 16px; background: rgba(79,214,255,.08); border: 1px solid rgba(79,214,255,.35); box-shadow: 0 0 30px rgba(79,214,255,.1) inset; }
+.lu-bot__globo::before { content: ''; position: absolute; left: -7px; top: 50%; width: 12px; height: 12px; margin-top: -6px; transform: rotate(45deg); background: #0B1A33; border-left: 1px solid rgba(79,214,255,.35); border-bottom: 1px solid rgba(79,214,255,.35); }
+.lu-bot__quien { display: block; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--cyan); margin-bottom: 4px; }
+.lu-bot__globo p { margin: 0; color: var(--ink); font-weight: 600; font-size: 16px; line-height: 1.45; min-height: 4.35em; }
+.lu-bot__cursor { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--cyan); animation: lu-cursor 1s steps(2) infinite; }
+@keyframes lu-cursor { 50% { opacity: 0; } }
+.lu-bot__voz { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line2); color: var(--ink); font-weight: 700; font-size: 13.5px; background: rgba(255,255,255,.05); }
+.lu-bot__voz:hover, .lu-bot__voz[aria-pressed=true] { border-color: var(--cyan); color: var(--cyan); }
+.lu-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 520px) { .lu-robot3d.lu-robot3d--mini { width: 96px; } .lu-bot__globo p { font-size: 15px; min-height: 5.8em; } }
 .lu-robot__cuerpo, .lu-robot__factura, .lu-robot > circle { animation: lu-flota 6s ease-in-out infinite; }
 .lu-robot__casa { animation: lu-neon 4s ease-in-out infinite; }
 .lu-robot__ojo { transform-box: fill-box; transform-origin: center; animation: lu-parpadeo 5s infinite; }
@@ -321,7 +339,7 @@
   .lu-nav .lu-btn { margin-left: auto; }
   .lu-hero { padding: 112px 0 64px; min-height: 0; }
   .lu-hero__in, .lu-calc, .lu-continuar, .lu-ayuda { grid-template-columns: 1fr; }
-    .lu-robot { width: min(340px, 90%); }
+    .lu-robot, .lu-robot3d { width: min(340px, 90%); }
   .lu-servicios { gap: 24px; }
   .lu-band { padding: 80px 0; }
   .lu-como { grid-template-columns: 1fr; }
