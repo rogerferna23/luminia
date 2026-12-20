@@ -801,7 +801,8 @@ function RobotVivo({ activo, festejo, gesto, mini, saluda }) {
 }
 
 /* Voz de Pulso (Cartesia). Las frases fijas son mp3 de /voz; la del resultado se pide a /api/voz (api/voz.js).
-   Si no hay audio (sin clave, sin red), se usa la voz del navegador, salvo en los intentos «silenciosos». */
+   Siempre es la misma voz grabada: si /api/voz no responde, suena la frase corta de /voz/ahorro.mp3.
+   Nunca se usa la voz sintética del navegador. */
 function useVoz() {
   const [voz, setVoz] = useState(false)
   const actual = useRef(null)
@@ -809,37 +810,32 @@ function useVoz() {
   const callar = () => {
     turno.current++
     const a = actual.current
-    if (a) { a.audio.pause(); if (a.url) URL.revokeObjectURL(a.url); actual.current = null }
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    if (a) { a.audio.pause(); if (a.url) URL.revokeObjectURL(a.audio.src); actual.current = null }
     setVoz(false)
   }
-  const decir = async ({ texto, archivo, silencioso }) => {
+  const decir = async ({ texto, archivo, reserva, silencioso }) => {
     callar()
     const mio = turno.current
     if (!silencioso) setVoz(true)
-    try {
-      let src = archivo, url = ''
-      if (!src) {
-        const r = await fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) })
-        if (!r.ok || !/^audio\//.test(r.headers.get('content-type') || '')) throw new Error('sin audio')
-        url = src = URL.createObjectURL(await r.blob())
-      }
-      if (mio !== turno.current) { if (url) URL.revokeObjectURL(url); return }
+    const sonar = async (src, url) => {
+      if (mio !== turno.current) { if (url) URL.revokeObjectURL(src); return }
       const audio = new Audio(src)
       actual.current = { audio, url }
       audio.onended = () => { if (actual.current?.audio === audio) callar() }
       await audio.play()
       if (mio === turno.current) setVoz(true)
+    }
+    try {
+      if (archivo) return await sonar(archivo, '')
+      const r = await fetch('/api/voz', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto }) })
+      if (!r.ok || !/^audio\//.test(r.headers.get('content-type') || '')) throw new Error('sin audio')
+      await sonar(URL.createObjectURL(await r.blob()), 'blob')
     } catch {
       if (mio !== turno.current) return
       actual.current = null
-      if (silencioso || !('speechSynthesis' in window)) return setVoz(false)
-      const u = new SpeechSynthesisUtterance(texto.replace(/[«»]/g, ''))
-      const voces = window.speechSynthesis.getVoices()
-      u.lang = 'es-ES'; u.rate = 1.05
-      u.voice = voces.find((v) => v.lang === 'es-ES') || voces.find((v) => v.lang.startsWith('es')) || null
-      u.onend = u.onerror = () => { if (mio === turno.current) setVoz(false) }
-      window.speechSynthesis.speak(u); setVoz(true)
+      // Sin la frase exacta (voz no configurada o sin red), Pulso dice la versión corta ya grabada.
+      if (reserva && !archivo) { try { return await sonar(reserva, '') } catch { /* sigue abajo */ } }
+      if (mio === turno.current) { actual.current = null; setVoz(false) }
     }
   }
   useEffect(() => callar, [])
@@ -890,7 +886,7 @@ function Presentador({ texto, tono }) {
     const id = setInterval(() => setN((x) => { if (x >= texto.length) { clearInterval(id); return x } return x + 1 }), 26)
     return () => { clearInterval(id); callar() }
   }, [texto])
-  const escuchar = () => (voz ? callar() : decir({ texto, archivo: tono === 'igual' ? '/voz/igual.mp3' : '' }))
+  const escuchar = () => (voz ? callar() : decir({ texto, archivo: tono === 'igual' ? '/voz/igual.mp3' : '', reserva: '/voz/ahorro.mp3' }))
   const escrito = n >= texto.length
   return (
     <div className="lu-bot">

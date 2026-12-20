@@ -2,7 +2,7 @@
    La clave vive solo aquí, en la variable de entorno CARTESIA_API_KEY de Vercel; nunca llega al navegador.
    Para que nadie pueda gastar créditos con textos propios, solo se acepta la frase exacta que escribe la web.
    Las frases fijas (saludo y «tu tarifa sale mejor») no pasan por aquí: son los mp3 de public/voz.
-   Sin clave configurada responde 503 y la web usa la voz del navegador. */
+   Sin clave configurada responde 503 y la web dice la frase corta grabada (public/voz/ahorro.mp3). */
 const VOZ = '58e531e3-b212-49df-adee-c335a19c2429'   // Gonzalo (es-ES)
 const FRASE = /^(¡Buenas noticias! Con|Mira este ejemplo: con) «[^«»\n]{1,80}»( de [^«»\n]{1,60})? pagarías [\d.,\s]{1,12}€ menos en \d{1,3} días\.( Son unos [\d.,\s]{1,12}€ al año\.)?$/
 
