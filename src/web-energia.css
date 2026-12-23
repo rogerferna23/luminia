@@ -13,11 +13,11 @@
   --warn: #FFC266; --warn-l: rgba(255,178,62,.12); --err: #FF7A8E; --ok: #5CF2C2;
   --r: 20px; --sh: 0 24px 60px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.06);
   position: relative; isolation: isolate; background: var(--bg); color: var(--txt); min-height: 100vh;
-  font: 500 16px/1.6 'Manrope', system-ui, sans-serif; -webkit-font-smoothing: antialiased; color-scheme: dark;
+  font: 500 16px/1.6 'Manrope Variable', system-ui, sans-serif; -webkit-font-smoothing: antialiased; color-scheme: dark;
 }
-.lu, .lu * { font-family: 'Manrope', system-ui, sans-serif !important; box-sizing: border-box; }
-.lu h1, .lu h2, .lu .lu-logo span, .lu .lu-save span, .lu .lu-como span, .lu .lu-sub { font-family: 'Plus Jakarta Sans', 'Manrope', sans-serif !important; }
-.lu .lu-tar__price b, .lu .lu-bar .v, .lu .lu-muestra b, .lu .lu-kicker, .lu .lu-tag, .lu .lu-muestra__lab, .lu .lu-sec, .lu .lu-riel__kw, .lu .lu-riel button { font-family: 'JetBrains Mono', ui-monospace, monospace !important; }
+.lu, .lu * { font-family: 'Manrope Variable', system-ui, sans-serif !important; box-sizing: border-box; }
+.lu h1, .lu h2, .lu .lu-logo span, .lu .lu-save span, .lu .lu-como span, .lu .lu-sub { font-family: 'Plus Jakarta Sans Variable', 'Manrope Variable', sans-serif !important; }
+.lu .lu-tar__price b, .lu .lu-bar .v, .lu .lu-muestra b, .lu .lu-kicker, .lu .lu-tag, .lu .lu-muestra__lab, .lu .lu-sec, .lu .lu-riel__kw, .lu .lu-riel button { font-family: 'JetBrains Mono Variable', ui-monospace, monospace !important; }
 .lu button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 .lu a { color: inherit; }
 .lu ::selection { background: rgba(79,214,255,.35); color: #fff; }
@@ -72,7 +72,7 @@
 
 /* Riel lateral */
 .lu-riel { display: none; }
-@media (min-width: 1440px) {
+@media (min-width: 1540px) {
   .lu-riel { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; position: fixed; left: 28px; top: 50%; transform: translateY(-50%); z-index: 20; }
   .lu-riel__kw { font-size: 22px; font-weight: 700; color: var(--ink); letter-spacing: .02em; text-shadow: 0 0 18px rgba(79,214,255,.5); }
   .lu-riel__kw small { font-size: 12px; color: var(--cyan); margin-left: 2px; }
@@ -114,6 +114,9 @@
 .lu-robot { position: relative; width: min(460px, 100%); height: auto; overflow: visible; filter: drop-shadow(0 20px 50px rgba(53,106,255,.3)); }
 .lu-robot3d { position: relative; width: min(460px, 100%); }
 .lu-robot3d .lu-robot { display: block; width: 100%; }
+.lu-robot3d--portada { cursor: pointer; }
+.lu-pulso3d { position: absolute; top: 0; left: 50%; width: min(156%, 100vw); height: 118%; transform: translateX(-50%); pointer-events: none; opacity: 0; transition: opacity .5s; }
+.lista > .lu-pulso3d { opacity: 1; }
 .lu-robot3d__lienzo { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .lu-robot.solo-casa .lu-robot__cuerpo, .lu-robot.solo-casa .lu-robot__factura, .lu-robot.solo-casa > circle { visibility: hidden; }
 .lu-robot3d.lu-robot3d--mini { width: 132px; flex: none; }
@@ -401,3 +404,6 @@
 .lu-docs li.hecho::before { background: var(--cyan); border-color: var(--cyan); box-shadow: 0 0 10px rgba(79,214,255,.6); }
 .lu-docs b { color: #fff; }
 .lu-docs .lu-note { margin-top: 12px; }
+
+/* Aviso de datos junto a los formularios */
+.lu-capa { font-size: 13px; line-height: 1.55; color: var(--mut); margin: 0; }

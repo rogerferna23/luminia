@@ -90,10 +90,26 @@ const demo = {
   contacto: async () => { throw new Error('Esta es una versión de demostración: el formulario todavía no envía nada.') },
 }
 
+// Tarifas de prueba (inventadas, con nombres de compañías reales). El 23/12/2026 se decidió dejarlas hasta tener los
+// precios reales; salen marcadas como «Ejemplo» y no se pueden contratar.
+// AL LANZAR LA WEB: poner EN_PRUEBAS en false y desaparecen de la lista y de los estudios.
+const EN_PRUEBAS = true
+const CON_PRUEBAS = EN_PRUEBAS || new URLSearchParams(window.location.search).has('demo')
+export const esPrueba = (t) => /\(prueba\)|DATOS DE PRUEBA/i.test(`${t?.nombre} ${t?.notas}`)
+let publicas = []
+
 const real = {
   // La marca de esta web es HispanIA, se llame como se llame la empresa en el panel.
-  cargar: (emp, tok) => publica(`/api/energia-web/${emp}/${tok}`).then((d) => ({ ...d, empresa: { ...d.empresa, nombre: 'HispanIA' } })),
-  estudio: (emp, tok, cuerpo) => publica(`/api/energia-web/${emp}/${tok}/estudio`, cuerpo),
+  cargar: (emp, tok) => publica(`/api/energia-web/${emp}/${tok}`).then((d) => {
+    publicas = CON_PRUEBAS ? d.tarifas : d.tarifas.filter((t) => !esPrueba(t))
+    return { ...d, tarifas: publicas, tarifasEjemplo: publicas.some(esPrueba), empresa: { ...d.empresa, nombre: 'HispanIA' } }
+  }),
+  estudio: async (emp, tok, cuerpo) => {
+    const r = await publica(`/api/energia-web/${emp}/${tok}/estudio`, cuerpo)
+    // Si el servidor ha contado con alguna de prueba, se repite el cálculo solo con las reales.
+    if (CON_PRUEBAS || !r.estudio?.opciones?.some((o) => esPrueba(o.tarifa))) return r
+    return { ...r, estudio: compararTarifas(r.factura, publicas) }
+  },
   contacto: (emp, tok, cuerpo) => publica(`/api/energia-web/${emp}/${tok}/contacto`, cuerpo),
 }
 

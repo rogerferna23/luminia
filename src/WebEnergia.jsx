@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { facturaComoImagen, webTarifasApi } from './api.js'
+import { esPrueba, facturaComoImagen, webTarifasApi } from './api.js'
 import { costeAnual as costeTarifa, familiaAcceso } from './comparador.js'
 import './web-energia.css'
 
 const Robot3D = React.lazy(() => import('./Robot3D.jsx'))
+const PulsoPortada = React.lazy(() => import('./pulso/PulsoPortada.jsx'))
 
 /* HispanIA · web de luz y gas (modo oscuro, azul eléctrico).
    Recorrido en tres pasos: 1) sube tu factura, 2) mira tu estimación, 3) continúa con la compañía
@@ -13,7 +14,7 @@ const Robot3D = React.lazy(() => import('./Robot3D.jsx'))
    lo pide y marca la casilla; entonces entra en Energía → Clientes con su estudio y su permiso. */
 
 const IEE = 0.0511269632, IH = 0.00234, IVA = 0.21
-const eur = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : `${Math.round(n).toLocaleString('es-ES')} €`)
+const eur = (n) => (n == null || Number.isNaN(Number(n)) ? '—' : `${Math.round(n).toLocaleString('es-ES', { useGrouping: 'always' })} €`)
 const dec = (n, d) => (n == null ? '—' : Number(n).toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }))
 const num = (v) => { if (v == null || v === '') return null; const s = String(v).replace(/[\s€]/g, ''); const n = Number(s.includes(',') || /^[1-9]\d{0,2}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s); return Number.isFinite(n) && n >= 0 ? n : null } // «1.234» = 1234 (miles), «0.129» = 0,129
 const iniciales = (s) => (String(s || '').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '·').toUpperCase()
@@ -80,7 +81,7 @@ const FAQ = [
   ['¿Me va a llamar algún comercial?', 'No. Aquí no hay comerciales ni llamadas para venderte nada. La revisión la hace una IA y tú decides. Solo si eliges cambiarte y nos dejas tus datos, te escribimos o te llamamos para completar el contrato.'],
   ['¿Qué necesito para cambiarme?', 'El DNI del titular por las dos caras, la factura (si ya la subiste, la tenemos), un teléfono, un correo y la cuenta bancaria para domiciliar los recibos, que se da al firmar el contrato con la compañía. Si cambias de titular, también el DNI del titular actual; si es un alta nueva, el certificado de la instalación eléctrica.'],
   ['¿Me cortarán la luz al cambiar?', 'No. Los cables y el contador son los mismos; solo cambia quién te factura. El cambio se hace sin cortes y suele tardar entre unos días y tres semanas.'],
-  ['¿Cuánto me cuesta?', 'Nada. La revisión es gratis. Si contratas una tarifa a través de nosotros, la compañía nos paga una comisión; tu precio es el mismo que si fueras directamente.'],
+  ['¿Cuánto me cuesta?', 'Nada. La revisión es gratis. Si contratas una tarifa a través de nosotros, la compañía nos paga una comisión; a ti no te cobramos nada, ni antes ni después.'],
   ['¿Con quién firmo el contrato?', 'Directamente con la comercializadora. Ella te envía el contrato para firmar y es quien te factura.'],
   ['¿Por qué me pedís el DNI y la dirección?', 'Son los datos que necesita la compañía para preparar tu contrato. La cuenta bancaria se la das a la compañía al firmar, nunca en esta web.'],
   ['¿El ahorro es seguro?', 'Es una estimación con los datos de tu factura: mismo consumo, impuestos y alquiler del contador incluidos. Si tu consumo cambia, o si la tarifa es indexada, el importe real puede variar.'],
@@ -88,22 +89,22 @@ const FAQ = [
   ['¿Y si tengo bono social?', 'El bono social solo se puede tener con las comercializadoras de referencia. Si lo tienes, te lo diremos antes de proponerte nada.'],
 ]
 const VACIO = { suministro: 'luz', comercializadora: '', potenciaKw: '', diasFacturados: '', consumoKwh: '', importeTotal: '', esEmpresa: false }
-const EJEMPLO = { suministro: 'luz', comercializadora: 'Factura de ejemplo', potenciaKw: '20', diasFacturados: '30', consumoKwh: '3200', importeTotal: '1180,00', esEmpresa: true }
+const EJEMPLOS = {
+  particular: { suministro: 'luz', comercializadora: 'Factura de ejemplo', potenciaKw: '4,6', diasFacturados: '30', consumoKwh: '290', importeTotal: '108,40', esEmpresa: false },
+  empresa: { suministro: 'luz', comercializadora: 'Factura de ejemplo', potenciaKw: '20', diasFacturados: '30', consumoKwh: '3200', importeTotal: '1180,00', esEmpresa: true },
+}
 const CAMPOS_N = ['potenciaKw', 'diasFacturados', 'consumoKwh', 'importeTotal']
 const aForm = (f) => ({ suministro: f.suministro || 'luz', comercializadora: f.comercializadora || '', esEmpresa: !!f.esEmpresa, ...Object.fromEntries(CAMPOS_N.map((k) => [k, f[k] == null ? '' : String(f[k]).replace('.', ',')])) })
 const deForm = (f) => ({ ...f, ...Object.fromEntries(CAMPOS_N.map((k) => [k, num(f[k])])) })
 const mismo = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const campana = () => { try { const q = new URLSearchParams(window.location.search); return [q.get('utm_source'), q.get('utm_campaign'), q.get('utm_content')].filter(Boolean).join(' · ').slice(0, 80) } catch { return '' } }
 
+
 export default function WebEnergia({ empresaId, token }) {
   const [info, setInfo] = useState(null)
   const [error, setError] = useState('')
   useEffect(() => {
     webTarifasApi.cargar(empresaId, token).then((d) => { setInfo(d); document.title = `${d.empresa.nombre} · Revisa tu factura de luz y gas` }).catch((e) => setError(e.message))
-    const l = document.createElement('link')
-    l.rel = 'stylesheet'; l.href = 'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap'
-    document.head.appendChild(l)
-    return () => l.remove()
   }, [empresaId, token])
 
   if (error) return <div className="lu lu-solo"><div><h1>Esta página no está disponible</h1><p>{error}</p></div></div>
@@ -117,7 +118,7 @@ function Web({ info, empresaId, token }) {
   const waUrl = wa && `https://wa.me/${wa.length === 9 ? '34' + wa : wa}?text=${encodeURIComponent('Hola, quiero revisar mi factura de luz.')}`
   const [para, setPara] = useState('particular')
   const [filtro, setFiltro] = useState({ sum: 'luz', mod: 'todas' })
-  const [impuestos, setImpuestos] = useState(false)
+  const [impuestos, setImpuestos] = useState(true) // la ley pide enseñar el precio final a los consumidores
   const [perfil, setPerfil] = useState('m')
   const [detalle, setDetalle] = useState('')
   const [modo, setModo] = useState('factura') // factura | sin
@@ -185,8 +186,8 @@ function Web({ info, empresaId, token }) {
     if (num(f.consumoKwh) !== l.consumoKwh) g.consumoAnualKwh = null
     return g
   }
-  const calcular = (f = form) => { setFase('calculando'); setDeEjemplo(mismo(f, EJEMPLO)); return estudiar({ factura: deForm(f) }) }
-  const ejemplo = () => { setImagen(''); setForm(EJEMPLO); setManual(true); setModo('factura'); ir('lu-revisar'); calcular(EJEMPLO) }
+  const calcular = (f = form) => { setFase('calculando'); setDeEjemplo(Object.values(EJEMPLOS).some((x) => mismo(f, x))); return estudiar({ factura: deForm(f) }) }
+  const ejemplo = () => { const x = EJEMPLOS[para]; setImagen(''); setForm(x); setManual(true); setModo('factura'); ir('lu-revisar'); calcular(x) }
 
   const e = res?.estudio
   const dias = res?.factura?.diasFacturados || null
@@ -435,6 +436,7 @@ function Web({ info, empresaId, token }) {
                       <label>Dirección del suministro<input value={d.direccion} onChange={(x) => setD({ ...d, direccion: x.target.value })} autoComplete="street-address" required placeholder="Calle, número, piso, código postal y ciudad" /></label>
                       <label>Correo (para el contrato)<input type="email" value={d.email} onChange={(x) => setD({ ...d, email: x.target.value })} autoComplete="email" required /></label>
                       <input className="lu-trampa" tabIndex={-1} autoComplete="off" aria-hidden="true" value={d.web} onChange={(x) => setD({ ...d, web: x.target.value })} />
+                      <p className="lu-capa"><b>Tus datos:</b> los trata HispanIA para preparar el contrato y se envían a {companiaOp} y a su gestora. Puedes acceder a ellos, corregirlos o borrarlos.</p>
                       <label className="lu-check"><input type="checkbox" checked={d.acepta} onChange={(x) => setD({ ...d, acepta: x.target.checked })} required /><span>{info.acepto}</span></label>
                       <button className="lu-btn lu-btn--xl" type="submit" disabled={envioD.estado === 'enviando'}>{envioD.estado === 'enviando' ? 'Enviando…' : <>Continuar con {companiaOp} <Ico n="arrow" s={18} /></>}</button>
                       {envioD.msg && <p className="lu-err" role="alert">{envioD.msg}</p>}
@@ -465,10 +467,10 @@ function Web({ info, empresaId, token }) {
               <div>
                 <span className="lu-sec">03 · Ofertas</span>
 <h2>Tarifas disponibles</h2>
-                <p className="lu-lead">Precios tal cual, sin impuestos, y lo que costarían al mes{para === 'empresa' ? ' en un negocio de ese tamaño' : ' en una casa de ese tamaño'}.</p>
+                <p className="lu-lead">Precio de cada tarifa y lo que costaría al mes{para === 'empresa' ? ' en un negocio de ese tamaño' : ' en una casa de ese tamaño'}. No son todas las del mercado, solo las que podemos tramitar. Van de menor a mayor coste.</p>
               </div>
             </div>
-            {info.tarifasEjemplo && <p className="lu-demo">Tarifas y compañías de ejemplo, ficticias. No son ofertas reales.</p>}
+            {info.tarifasEjemplo && <p className="lu-demo">Las tarifas marcadas como «Ejemplo» son ficticias: enseñan cómo funcionará la web. No son ofertas reales de esas compañías.</p>}
             <div className="lu-tools">
               <div className="lu-seg lu-seg--sm" role="group" aria-label="Para quién">
                 <button aria-pressed={para === 'particular'} onClick={() => setPara('particular')}>Hogar</button>
@@ -490,7 +492,7 @@ function Web({ info, empresaId, token }) {
                 const abierto = detalle === t.id
                 return (
                   <article key={t.id} className="lu-tar">
-                    <div className="lu-tar__co"><span>{iniciales(t.compania || t.nombre)}</span>{t.compania || 'Tarifa'}{info.tarifasEjemplo && <em>Ejemplo</em>}{t.suministro === 'luz' && tramoDe(t) && <em className="lu-tar__peaje">{tramoDe(t)}</em>}</div>
+                    <div className="lu-tar__co"><span>{iniciales(t.compania || t.nombre)}</span>{t.compania || 'Tarifa'}{esPrueba(t) && <em>Ejemplo</em>}{t.suministro === 'luz' && tramoDe(t) && <em className="lu-tar__peaje">{tramoDe(t)}</em>}</div>
                     <h3>{t.nombre}</h3>
                     <div className="lu-tar__price"><b>{dec(pe, 3)}</b><small>€/kWh {impuestos ? 'con impuestos' : 'sin impuestos'}{t.descuentoPct > 0 ? ' · primer año' : ''}{t.energiaP ? ' · en horas baratas' : ''}</small></div>
                     {mesDe(t) && <p className="lu-tar__mes">≈ {eur(mesDe(t))} al mes en un {perfilDe(t).t.toLowerCase()} ({t.suministro === 'gas' ? `${perfilDe(t).gas.toLocaleString('es-ES')} kWh de gas al año` : `${dec(perfilDe(t).kw, perfilDe(t).kw % 1 ? 1 : 0)} kW`})</p>}
@@ -555,6 +557,7 @@ function Web({ info, empresaId, token }) {
                   {info.franjas?.length > 0 && <label>Cuándo te contactamos<select value={c.franja} onChange={(x) => setC({ ...c, franja: x.target.value })}>{info.franjas.map((t) => <option key={t}>{t}</option>)}</select></label>}
                 </div>
                 <input className="lu-trampa" tabIndex={-1} autoComplete="off" aria-hidden="true" value={c.web} onChange={(x) => setC({ ...c, web: x.target.value })} />
+                <p className="lu-capa"><b>Tus datos:</b> los trata HispanIA para atender lo que nos pides. Puedes acceder a ellos, corregirlos o borrarlos.</p>
                 <label className="lu-check"><input type="checkbox" checked={c.acepta} onChange={(x) => setC({ ...c, acepta: x.target.checked })} required /><span>{info.acepto}</span></label>
                 <button className="lu-btn" type="submit" disabled={envioC.estado === 'enviando'}>{envioC.estado === 'enviando' ? 'Enviando…' : 'Pedir que me contactéis'}</button>
                 {envioC.msg && <p className="lu-err" role="alert">{envioC.msg}</p>}
@@ -570,7 +573,7 @@ function Web({ info, empresaId, token }) {
             <div className="lu-faq">
               {FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
               <details id="lu-privacidad"><summary>Cómo tratamos tus datos</summary>
-                <p>Responsable: {empresa.nombre}. Tu factura se usa solo para calcular tu estimación; mientras solo miras el resultado, no se guarda. Si continúas con una tarifa o nos pides ayuda, guardamos tus datos, tu factura y tu estudio para atenderte, y con tu permiso los pasamos a la comercializadora que elijas para preparar el contrato. Nunca te pedimos datos bancarios. Puedes pedirnos que los borremos cuando quieras.</p>
+                <p>Responsable: HispanIA. Tu factura se usa solo para calcular tu estimación; mientras solo miras el resultado, no se guarda. Si continúas con una tarifa o nos pides ayuda, guardamos tus datos, tu factura y tu estudio para atenderte, y con tu permiso los pasamos a la comercializadora que elijas para preparar el contrato. No te pedimos la cuenta bancaria; si sale en tu factura, puedes taparla. Puedes pedirnos que los borremos cuando quieras.</p>
               </details>
             </div>
           </div>
@@ -579,7 +582,7 @@ function Web({ info, empresaId, token }) {
 
       <footer className="lu-foot">
         <div className="lu-wrap lu-cols">
-          <div><div className="lu-logo"><Pulso /><Marca nombre={empresa.nombre} /></div><p>Revisión de facturas de luz y gas. Agentes comerciales de las compañías con las que trabajamos: cobramos una comisión de ellas si contratas.</p></div>
+          <div><div className="lu-logo"><Pulso /><Marca nombre={empresa.nombre} /></div><p>Revisión de facturas de luz y gas. No somos una comercializadora: somos intermediarios y la compañía nos paga una comisión si contratas. La voz de Pulso está generada con IA.</p></div>
           <div><b>Trámites</b><p>Cambio de compañía · Alta nueva · Cambio de titular · Potencia · Luz y gas · Negocios</p></div>
           <div><b>Contacto</b><p>{waUrl ? <a href={waUrl} target="_blank" rel="noreferrer noopener">WhatsApp {contacto.whatsapp}</a> : <button className="lu-link lu-link--inv" onClick={() => ir('lu-ayuda')}>Pídenos ayuda</button>}</p></div>
         </div>
@@ -673,8 +676,9 @@ function Resultado({ e, res, deEjemplo, opcion, ahorra, periodo, dias, anualOk, 
       {e.mejorParecida && e.mejorParecida.tarifa.id !== e.mejor.tarifa.id && !deEjemplo && <p className="lu-note">Si prefieres algo parecido a lo que tienes ({e.tieneTramos ? 'con precios por horas' : 'un solo precio todo el día'}): «{e.mejorParecida.tarifa.nombre}», {e.mejorParecida.ahorro > 0 ? `${eur(e.mejorParecida.ahorro)} menos al año` : 'no te ahorra'}.</p>}
       {ahorra && (deEjemplo
         ? <><button className="lu-btn" disabled style={{ marginTop: 18 }}>Sube tu factura para continuar</button><p className="lu-note">Esto es un ejemplo: con él no se puede contratar. <button className="lu-link" onClick={subir}>Subir mi factura</button></p></>
+        : esPrueba(opcion.tarifa) ? <p className="lu-warn" style={{ marginTop: 18 }}>Esta tarifa es de ejemplo y todavía no se puede contratar. <button className="lu-link" onClick={ayuda}>Pedir que me aviséis</button></p>
         : <button className="lu-btn lu-btn--xl" style={{ marginTop: 18 }} onClick={continuar}>Ver condiciones y continuar <Ico n="arrow" s={18} /></button>)}
-      <p className="lu-note">Estimación con los datos de tu factura, impuestos y contador incluidos. Toca otra tarifa para ver sus condiciones.</p>
+      <p className="lu-note">Estimación con los datos de tu factura, impuestos y contador incluidos. Toca otra tarifa para ver sus condiciones. Van ordenadas por coste, solo entre las tarifas que podemos tramitar.</p>
     </div>
   )
 }
@@ -783,16 +787,18 @@ class Barrera extends React.Component {
   static getDerivedStateFromError() { return { roto: true } }
   render() { return this.state.roto ? null : this.props.children }
 }
-function RobotVivo({ activo, festejo, gesto, mini, saluda }) {
+function RobotVivo({ activo, leyendo, festejo, gesto, mini, portada }) {
   const [listo, setListo] = useState(false)
   const [falla, setFalla] = useState(false)
   return (
-    <div className={`lu-robot3d${mini ? ' lu-robot3d--mini' : ''}`}>
+    <div className={`lu-robot3d${mini ? ' lu-robot3d--mini' : ''}${portada ? ' lu-robot3d--portada' : ''}${listo ? ' lista' : ''}`}>
       <Robot activo={activo} soloCasa={listo && !falla} />
       {!falla && (
         <Barrera>
           <React.Suspense fallback={null}>
-            <Robot3D activo={activo} festejo={festejo} gesto={gesto} saluda={saluda} onListo={() => setListo(true)} onFalla={() => setFalla(true)} />
+            {portada
+              ? <PulsoPortada leyendo={leyendo} hablando={activo} festejo={festejo} onListo={() => setListo(true)} onFalla={() => setFalla(true)} />
+              : <Robot3D activo={activo} festejo={festejo} gesto={gesto} onListo={() => setListo(true)} onFalla={() => setFalla(true)} />}
           </React.Suspense>
         </Barrera>
       )}
@@ -844,7 +850,7 @@ function useVoz() {
 const BotonVoz = ({ voz, onClick }) => <button type="button" className="lu-bot__voz" onClick={onClick} aria-pressed={voz}><Ico n="chat" s={15} /> {voz ? 'Parar' : 'Escuchar'}</button>
 
 /* Bienvenida de la portada: Pulso saluda con el brazo y, en un bocadillo que se escribe solo, invita a subir la factura. */
-const SALUDO = '¡Hola! ¿Quieres ahorrar en tu factura? Veámosla juntos.'
+const SALUDO = '¡Hola! Soy Pulso. ¿Quieres ahorrar en tu factura? Veámosla juntos.'
 function Saludo({ leyendo, festejo, subir }) {
   const quieto = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, [])
   const [n, setN] = useState(quieto ? SALUDO.length : 0)
@@ -868,7 +874,7 @@ function Saludo({ leyendo, festejo, subir }) {
           <BotonVoz voz={voz} onClick={() => (voz ? callar() : saludar(false))} />
         </div>
       </div>
-      <RobotVivo saluda activo={leyendo || voz || (n > 0 && !escrito)} festejo={festejo} />
+      <RobotVivo portada leyendo={leyendo} activo={voz || (n > 0 && !escrito)} festejo={festejo} />
     </div>
   )
 }

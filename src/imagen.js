@@ -20,18 +20,12 @@ export function fotoComprimida(archivo, lado = 1800) {
 
 /* PDF → imagen: se dibujan las dos primeras páginas, una debajo de otra, con pdf.js
    (se carga solo cuando alguien sube un PDF). */
-function cargarScript(src) {
-  return new Promise((ok, ko) => {
-    if (document.querySelector(`script[src="${src}"]`)) return ok()
-    const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => ko(new Error('No se ha podido abrir el PDF. Prueba con una foto o una captura.'))
-    document.head.appendChild(s)
-  })
-}
-const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/'
 export async function pdfComoImagen(archivo, ancho = 1400) {
-  if (!window.pdfjsLib) await cargarScript(PDFJS + 'pdf.min.js')
-  window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + 'pdf.worker.min.js'
-  const pdf = await window.pdfjsLib.getDocument({ data: await archivo.arrayBuffer() }).promise
+  // Va dentro de la propia web (no en un servidor externo) para no enviar la IP del visitante a nadie.
+  const [pdfjs, w] = await Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')])
+    .catch(() => { throw new Error('No se ha podido abrir el PDF. Prueba con una foto o una captura.') })
+  pdfjs.GlobalWorkerOptions.workerSrc = w.default
+  const pdf = await pdfjs.getDocument({ data: await archivo.arrayBuffer() }).promise
   const hojas = []
   for (let i = 1; i <= Math.min(2, pdf.numPages); i++) {
     const pag = await pdf.getPage(i)
