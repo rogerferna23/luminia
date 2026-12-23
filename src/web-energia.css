@@ -115,8 +115,10 @@
 .lu-robot3d { position: relative; width: min(460px, 100%); }
 .lu-robot3d .lu-robot { display: block; width: 100%; }
 .lu-robot3d--portada { cursor: pointer; }
-.lu-pulso3d { position: absolute; top: 0; left: 50%; width: min(156%, 100vw); height: 118%; transform: translateX(-50%); pointer-events: none; opacity: 0; transition: opacity .5s; }
-.lista > .lu-pulso3d { opacity: 1; }
+.lu-pulso3d { position: absolute; top: 0; left: 50%; width: min(156%, 100vw); height: 118%; transform: translateX(-50%); pointer-events: none; visibility: hidden; }
+.lista > .lu-pulso3d { visibility: visible; }
+.lu-pulso3d--foto { visibility: visible; width: auto; max-width: none; }
+.lista .lu-pulso3d--foto { visibility: hidden; }
 .lu-robot3d__lienzo { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
 .lu-robot.solo-casa .lu-robot__cuerpo, .lu-robot.solo-casa .lu-robot__factura, .lu-robot.solo-casa > circle { visibility: hidden; }
 .lu-robot3d.lu-robot3d--mini { width: 132px; flex: none; }

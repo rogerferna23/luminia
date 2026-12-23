@@ -120,7 +120,8 @@ export default function PulsoPortada({ leyendo, hablando, festejo, onListo, onFa
     todo.add(...paneles, rayo)
     let curva
 
-    let P, vivo = true, visible = true, bucle = false, esc = 1, half = 3.7, t = quieto ? 6 : 0, sale = quieto ? 2 : 0, voz = 0, prisa = 0
+    let P, vivo = true, visible = true, bucle = false, esc = 1, half = 3.7, t = 6, sale = 3, // arranca ya desplegado, igual que la foto de espera
+       voz = 0, prisa = 0
     const mira = { x: 0, y: 0 }, suave = { x: 0, y: 0 }, reloj = new THREE.Clock()
 
     const pintar = (dt) => {

@@ -4,7 +4,9 @@ import { costeAnual as costeTarifa, familiaAcceso } from './comparador.js'
 import './web-energia.css'
 
 const Robot3D = React.lazy(() => import('./Robot3D.jsx'))
-const PulsoPortada = React.lazy(() => import('./pulso/PulsoPortada.jsx'))
+const cargaPulso = import('./pulso/PulsoPortada.jsx') // se pide ya, sin esperar a pintar la portada
+cargaPulso.catch(() => {})
+const PulsoPortada = React.lazy(() => cargaPulso)
 
 /* HispanIA · web de luz y gas (modo oscuro, azul eléctrico).
    Recorrido en tres pasos: 1) sube tu factura, 2) mira tu estimación, 3) continúa con la compañía
@@ -100,6 +102,9 @@ const mismo = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const campana = () => { try { const q = new URLSearchParams(window.location.search); return [q.get('utm_source'), q.get('utm_campaign'), q.get('utm_content')].filter(Boolean).join(' · ').slice(0, 80) } catch { return '' } }
 
 
+// Con esto se pinta la página entera desde el primer instante; tarifas y formularios se completan al llegar los datos.
+const MIENTRAS = { cargando: true, empresa: { nombre: 'HispanIA' }, contacto: {}, tarifas: [], tramites: ['Cambiar de compañía'], franjas: ['Lo antes posible'], acepto: '' }
+
 export default function WebEnergia({ empresaId, token }) {
   const [info, setInfo] = useState(null)
   const [error, setError] = useState('')
@@ -108,8 +113,7 @@ export default function WebEnergia({ empresaId, token }) {
   }, [empresaId, token])
 
   if (error) return <div className="lu lu-solo"><div><h1>Esta página no está disponible</h1><p>{error}</p></div></div>
-  if (!info) return <div className="lu lu-solo"><div><Robot activo /><p>Cargando…</p></div></div>
-  return <Web info={info} empresaId={empresaId} token={token} />
+  return <Web info={info || MIENTRAS} empresaId={empresaId} token={token} />
 }
 
 function Web({ info, empresaId, token }) {
@@ -486,7 +490,7 @@ function Web({ info, empresaId, token }) {
               <label className="lu-switch"><input type="checkbox" checked={impuestos} onChange={(x) => setImpuestos(x.target.checked)} /><span />Con impuestos</label>
             </div>
             <div className="lu-tars">
-              {!visibles.length && <p className="lu-note">{tarifas.length ? 'No hay tarifas con ese filtro.' : 'Estamos preparando las tarifas. Sube tu factura y te hacemos el estudio igualmente.'}</p>}
+              {!visibles.length && <p className="lu-note">{info.cargando ? 'Cargando tarifas…' : tarifas.length ? 'No hay tarifas con ese filtro.' : 'Estamos preparando las tarifas. Sube tu factura y te hacemos el estudio igualmente.'}</p>}
               {visibles.map((t) => {
                 const pe = impuestos ? conImp(t, precioAno1(t), 'e') : precioAno1(t)
                 const abierto = detalle === t.id
@@ -781,7 +785,8 @@ function Bandera({ w = 22 }) {
 }
 
 /* Pulso en la portada: la casa de neón del dibujo y, encima, el robot en 3D (Robot3D.jsx, cargado aparte).
-   Mientras el 3D llega, o si el navegador no puede con él, se ve el robot dibujado completo. */
+   En la portada, mientras el 3D llega (o si el navegador no puede con él) se ve una foto suya en la misma pose con la
+   que arranca, así no hay salto. Si se cambia la escena de PulsoPortada hay que rehacer public/robot/pulso*.webp. */
 class Barrera extends React.Component {
   state = { roto: false }
   static getDerivedStateFromError() { return { roto: true } }
@@ -792,7 +797,13 @@ function RobotVivo({ activo, leyendo, festejo, gesto, mini, portada }) {
   const [falla, setFalla] = useState(false)
   return (
     <div className={`lu-robot3d${mini ? ' lu-robot3d--mini' : ''}${portada ? ' lu-robot3d--portada' : ''}${listo ? ' lista' : ''}`}>
-      <Robot activo={activo} soloCasa={listo && !falla} />
+      <Robot activo={activo} soloCasa={portada || (listo && !falla)} />
+      {portada && (
+        <picture>
+          <source media="(max-width: 530px)" srcSet="/robot/pulso-movil.webp" />
+          <img className="lu-pulso3d lu-pulso3d--foto" src="/robot/pulso.webp" alt="" fetchpriority="high" />
+        </picture>
+      )}
       {!falla && (
         <Barrera>
           <React.Suspense fallback={null}>
